@@ -285,6 +285,15 @@ had after a hard restart either, so without this the app opened on a flat grey
 page; with it the app opens on a board. (1.1.0 had the same pick, 1.2.0 dropped
 it, and 1.9.8 brings it back at the user's request: a sport tapped in the drawer
 draws its board as before.)
+
+1.10.2 makes the pick retry. A full close is slower than a relaunch: measured on
+2026-12-07, a cold start answered `startup` at +1.2 s and `feed.esi?sport=top` at
++4.4 s, and the drawer's sports list was still empty when the single 2.5 s pick
+ran, so the app stayed on the flat grey page and never asked for a board. The pick
+now runs about once a second, for 20 tries, until it finds the drawer's table with
+its sports rows, and only then closes the drawer; on the same start it took the NBA
+row at +3.4 s and `dashboard?sport=nba` was answered 200 at +6.1 s, with seven
+12/7 games drawn and no Sign In in the bar.
 Measured on the iPad on 2026-12-06, one run of 75 requests: the boards for
 `dashboard?sport=mlb` and `dashboard?sport=auto&groupId=2` both answered 200, a
 game's `details?sport=auto&id=202602044256` answered 200 (4 702 B),
@@ -832,6 +841,13 @@ width of the screen and a banner tall, ending exactly where the tab bar begins.
 The Sign In button is dead weight on the iPad, so since 1.10.0 it is hidden,
 with the myESPN panel's own sign-in: `ESPNSCNavigationBarLoginView` and any
 `AuthenticatedPanel` are found by class name at every board request and hidden.
+1.10.1 ran that sweep at 1.0, 2.5 and 4.0 s, and the button still came back on
+a cold start: the bar builds it again later, once its board has loaded, so a sweep
+has nothing to hide. 1.10.2 takes the view's own `setHidden:` over instead, installed on its class with `class_addMethod` (the
+loaded class, not the `UIView` Method, which would hide every view in the app) as
+soon as it exists, and every call is passed YES: the bar can build the view
+whenever it likes and the view stays hidden. Measured on the iPad on 2026-12-07,
+after a full close: the NBA board drawn, no SIGN IN in the bar.
 It is not the tweak's to answer: it opens ESPN's own login web page in a
 `UIWebView`. Measured on the
 device on 2026-12-06: `m.espn.go.com/mobile/apps/reg/login` answers 200, and the

@@ -29,6 +29,7 @@ static NSString *const kPadNewsUserAgent =
      "Version/17.0 Safari/605.1.15";
 
 static void PadFitBoardSoon(void);
+static void PadInstallLoginHook(void);
 static double PadPanelWidth(void);
 
 // Every request is logged next to the app, one JSON object a line.
@@ -555,7 +556,36 @@ static void PadWatchBoard(UIView *container) {
 // a black screen: it is dead weight and it is hidden. The myESPN panel's sign-in
 // is the same dead end and goes with it. Both are found by class name, at every
 // board request, because the app builds its bar and its panel again on a restart.
+// The launch sweeps are not enough: the bar builds its Sign In view again once a
+// board has loaded, after them, and it was back on the screen twelve seconds
+// after a cold launch on 2026-12-07. So, once its class is loaded, its own
+// setHidden: is taken over and every call is passed YES: the bar can build the
+// view whenever it likes and it stays hidden. The override goes on the class
+// itself (class_addMethod), never on the UIView's Method that
+// class_getInstanceMethod hands back, which would hide every view in the app.
+static IMP PadLoginSetHidden;
+
+static void PadKeepLoginHidden(id self, SEL _cmd, BOOL hidden) {
+    ((void (*)(id, SEL, BOOL))PadLoginSetHidden)(self, _cmd, YES);
+}
+
+static void PadInstallLoginHook(void) {
+    static BOOL installed = NO;
+    if (installed) return;
+    Class login = NSClassFromString(@"ESPNSCNavigationBarLoginView");
+    if (!login) return;
+    Method set = class_getInstanceMethod(login, @selector(setHidden:));
+    if (!set) return;
+    IMP original = method_getImplementation(set);
+    if (!class_addMethod(login, @selector(setHidden:), (IMP)PadKeepLoginHidden,
+                         method_getTypeEncoding(set)))
+        return;
+    PadLoginSetHidden = original;
+    installed = YES;
+}
+
 static void PadHideSignIn(void) {
+    PadInstallLoginHook();
     UIWindow *window = [[UIApplication sharedApplication] keyWindow];
     if (!window) return;
     NSMutableArray *stack = [NSMutableArray arrayWithObject:window];
@@ -584,6 +614,10 @@ static void PadFitBoardSoon(void) {
                 PadWatchBoard(view);
                 PadFitBoard(view);
             }
+            if ([NSStringFromClass([view class]) isEqualToString:
+                    @"ESPNSCNavigationBarLoginView"] ||
+                [NSStringFromClass([view class]) rangeOfString:@"AuthenticatedPanel"].location != NSNotFound)
+                [view setHidden:YES];
             [stack addObjectsFromArray:[view subviews]];
         }
     });
@@ -600,9 +634,12 @@ static void PadFitBoardSoon(void) {
 @property (nonatomic, assign, readonly, getter=isMenuShowing) BOOL menuShowing;
 @end
 
-static void PadPickSportInDrawer(void) {
+// The pick itself reports whether it found the drawer's sports list: after a full
+// close the app answers its startup request first and the list is empty until it
+// lands, so the caller tries again instead of giving up on a blank Home.
+static BOOL PadPickSportInDrawer(void) {
     UIWindow *window = [[UIApplication sharedApplication] keyWindow];
-    if (!window) return;
+    if (!window) return NO;
     NSMutableArray *stack = [NSMutableArray arrayWithObject:window];
     while ([stack count]) {
         UIView *view = [stack lastObject];
@@ -624,6 +661,7 @@ static void PadPickSportInDrawer(void) {
                 UITableViewCell *cell =
                     [table cellForRowAtIndexPath:[NSIndexPath indexPathForRow:i inSection:2]];
                 NSString *text = [[cell textLabel] text];
+                if (![text length]) continue;
                 if ([text caseInsensitiveCompare:@"NBA"] != NSOrderedSame) continue;
                 row = i;
                 break;
@@ -631,29 +669,48 @@ static void PadPickSportInDrawer(void) {
             [delegate tableView:table
                 didSelectRowAtIndexPath:[NSIndexPath indexPathForRow:row inSection:2]];
             PadLog(@"picked", @"the NBA board", nil, (NSInteger)row, 0, 0);
-            return;
+            return YES;
         }
     next:
         [stack addObjectsFromArray:[view subviews]];
     }
+    return NO;
 }
 
-static void PadOpenOnABoard(void) {
-    id root = [[[UIApplication sharedApplication] keyWindow] rootViewController];
-    if (![root isKindOfClass:NSClassFromString(@"ETRSlidingMenuViewController")]) return;
-    [(ETRSlidingMenuViewController *)root toggleMenu];
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.9 * NSEC_PER_SEC)),
+// A cold launch is slower than a warm one: the root is not the drawer yet at 2.5 s
+// on some starts, and the sports list lands only once the startup request answers.
+// So the pick is tried again, about once a second, until a row is taken.
+static void PadOpenOnABoard(void);
+
+static void PadOpenOnABoardAttempt(int attempt) {
+    if (attempt > 20) return;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.5 * NSEC_PER_SEC)),
                    dispatch_get_main_queue(), ^{
-        PadPickSportInDrawer();
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.9 * NSEC_PER_SEC)),
+        id root = [[[UIApplication sharedApplication] keyWindow] rootViewController];
+        if (![root isKindOfClass:NSClassFromString(@"ETRSlidingMenuViewController")]) {
+            PadOpenOnABoardAttempt(attempt + 1);
+            return;
+        }
+        ETRSlidingMenuViewController *menu = (ETRSlidingMenuViewController *)root;
+        if (![menu isMenuShowing]) [menu toggleMenu];
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.8 * NSEC_PER_SEC)),
                        dispatch_get_main_queue(), ^{
-            id menu = [[[UIApplication sharedApplication] keyWindow] rootViewController];
-            if ([menu isKindOfClass:NSClassFromString(@"ETRSlidingMenuViewController")] &&
-                [(ETRSlidingMenuViewController *)menu isMenuShowing])
-                [(ETRSlidingMenuViewController *)menu toggleMenu];
+            if (!PadPickSportInDrawer()) {
+                PadOpenOnABoardAttempt(attempt + 1);
+                return;
+            }
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.8 * NSEC_PER_SEC)),
+                           dispatch_get_main_queue(), ^{
+                id menu = [[[UIApplication sharedApplication] keyWindow] rootViewController];
+                if ([menu isKindOfClass:NSClassFromString(@"ETRSlidingMenuViewController")] &&
+                    [(ETRSlidingMenuViewController *)menu isMenuShowing])
+                    [(ETRSlidingMenuViewController *)menu toggleMenu];
+            });
         });
     });
 }
+
+static void PadOpenOnABoard(void) { PadOpenOnABoardAttempt(0); }
 
 %ctor {
     @autoreleasepool {
@@ -661,9 +718,11 @@ static void PadOpenOnABoard(void) {
         // The Home is chosen once the app is up, not before its drawer exists.
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2.5 * NSEC_PER_SEC)),
                        dispatch_get_main_queue(), ^{ PadOpenOnABoard(); });
-        for (int i = 0; i < 3; i++) {
+        // The bar can build its Sign In view at any time, so the sweeps run over
+        // ten seconds and the class's own setHidden: keeps it hidden afterwards.
+        for (int i = 0; i < 20; i++) {
             dispatch_after(dispatch_time(DISPATCH_TIME_NOW,
-                            (int64_t)((1.0 + i * 1.5) * NSEC_PER_SEC)),
+                            (int64_t)((0.5 + i * 0.5) * NSEC_PER_SEC)),
                            dispatch_get_main_queue(), ^{ PadHideSignIn(); });
         }
     }
