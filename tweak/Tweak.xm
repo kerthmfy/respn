@@ -728,29 +728,6 @@ static void ESPNStripAdBandSoon(void) {
 // Repack the site API's `articles` list into the `contents` envelope the
 // ScoreCenter headlines list parses. Same fields the frozen v3 payload used:
 // linkText, description, itemDate, link.uri and shareURL.
-// Some Akamai edges answer the site API with "Access Denied" -- a 403 and an
-// HTML page, not a verdict about the league -- while other edges serve the very
-// same URL. Which edge a name resolves to is not ours to choose, and a refreshed
-// scoreboard and the headlines tab cannot both lose that coin toss. ESPN serves
-// the same payload on both site API names, so a 403 is retried on the other one
-// before the candidate counts as a miss.
-static NSURL *ESPNAlternateSiteHostURL(NSURL *url) {
-    NSString *host = [[url host] lowercaseString];
-    NSString *alt = nil;
-    if ([host isEqualToString:@"site.api.espn.com"])
-        alt = @"site.web.api.espn.com";
-    else if ([host isEqualToString:@"site.web.api.espn.com"])
-        alt = @"site.api.espn.com";
-    if (![alt length]) return nil;
-
-    NSMutableString *out = [NSMutableString stringWithFormat:@"%@://%@", [url scheme], alt];
-    NSString *path = [url path];
-    if ([path length]) [out appendString:path];
-    NSString *query = [url query];
-    if ([query length]) [out appendFormat:@"?%@", query];
-    return [NSURL URLWithString:out];
-}
-
 // The Headlines tab reads a `contents` envelope; its items are built in
 // ESPNPages.h, because the iPad's board lists the same stories.
 static NSData *ESPNHeadlinesPayload(NSData *news, NSString *refreshURL) {

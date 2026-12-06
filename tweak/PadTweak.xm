@@ -360,35 +360,66 @@ static double PadPanelWidth(void) {
     [self deliverBody:body headers:headers status:status asked:asked];
 }
 
+// One JSON request of the tweak's own. The handled marker keeps this protocol
+// out of the way, and the desktop user agent is what the news endpoint accepts
+// (measured 2026-12-07: the app's own agent answers 403 there too).
+- (NSData *)fetchJSON:(NSURL *)url timeout:(NSTimeInterval)timeout {
+    if (!url) return nil;
+    NSMutableURLRequest *request =
+        [NSMutableURLRequest requestWithURL:url
+                                cachePolicy:NSURLRequestReloadIgnoringLocalCacheData
+                            timeoutInterval:timeout];
+    [request setValue:@"application/json" forHTTPHeaderField:@"Accept"];
+    [request setValue:kPadNewsUserAgent forHTTPHeaderField:@"User-Agent"];
+    [NSURLProtocol setProperty:@YES forKey:kPadHandledKey inRequest:request];
+    NSURLResponse *response = nil;
+    NSError *error = nil;
+    NSData *body = [NSURLConnection sendSynchronousRequest:request
+                                          returningResponse:&response
+                                                      error:&error];
+    if (![response isKindOfClass:[NSHTTPURLResponse class]]) return nil;
+    if ([(NSHTTPURLResponse *)response statusCode] != 200) return nil;
+    return body;
+}
+
 - (void)deliverDashboard:(NSData *)dashboard headers:(NSDictionary *)headers
                   status:(NSInteger)status asked:(NSString *)asked {
     NSString *league = ESPNLeagueInURL([[self request] URL]);
-    NSURL *newsURL = ESPNHeadlinesNewsURL(league);
-    if (!newsURL) {
+    // A section refresh hands over one section, not the board: only the
+    // headlines section wants the news, and only the videos section the clips.
+    // A board wants both, and a scores or standings section neither (every
+    // scores section is refreshed by the app every 31 s as it is).
+    BOOL sectionOnly = ([asked rangeOfString:@"fetch=dashboard:sections"].location != NSNotFound);
+    BOOL wantsNews = !sectionOnly;
+    BOOL wantsClips = NO;
+    id root = nil;
+    if ([dashboard length])
+        root = [NSJSONSerialization JSONObjectWithData:dashboard options:0 error:NULL];
+    for (NSDictionary *section in ESPNArrayValue(ESPNDictValue(root, @"dashboard"), @"sections")) {
+        if (![section isKindOfClass:[NSDictionary class]]) continue;
+        NSString *type = ESPNStringValue(section, @"type");
+        if ([type caseInsensitiveCompare:@"headlines"] == NSOrderedSame) wantsNews = YES;
+        if ([type caseInsensitiveCompare:@"videos"] == NSOrderedSame) wantsClips = YES;
+    }
+    NSURL *newsURL = (wantsNews && [league length]) ? ESPNHeadlinesNewsURL(league) : nil;
+    if (!newsURL && !wantsClips) {
         [self deliverBody:dashboard headers:headers status:status asked:asked];
         return;
     }
     // Off the main thread: the board's web view is waiting on this answer, and
-    // the news is one small request of its own.
+    // the news and the clips are small requests of their own.
     dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
-        NSMutableURLRequest *request =
-            [NSMutableURLRequest requestWithURL:newsURL
-                                    cachePolicy:NSURLRequestReloadIgnoringLocalCacheData
-                                timeoutInterval:8.0];
-        [request setValue:@"application/json" forHTTPHeaderField:@"Accept"];
-        [request setValue:kPadNewsUserAgent forHTTPHeaderField:@"User-Agent"];
-        // Straight to the edge: this protocol would copy the header set on the
-        // request, but the user agent has to survive to the wire either way.
-        [NSURLProtocol setProperty:@YES forKey:kPadHandledKey inRequest:request];
-        NSURLResponse *response = nil;
-        NSError *error = nil;
-        NSData *news = [NSURLConnection sendSynchronousRequest:request
-                                              returningResponse:&response
-                                                          error:&error];
+        NSData *news = [self fetchJSON:newsURL timeout:8.0];
+        if (![news length] && newsURL) {
+            // Both site API names serve the same news, so a name that refuses
+            // is retried on the other before the section keeps its 2015 items.
+            NSURL *alternate = ESPNAlternateSiteHostURL(newsURL);
+            if (alternate) news = [self fetchJSON:alternate timeout:8.0];
+        }
+        NSData *clips = wantsClips ? [self fetchJSON:ESPNVideosListAPIURL() timeout:12.0] : nil;
         NSData *body = dashboard;
-        if ([news length] && [response isKindOfClass:[NSHTTPURLResponse class]] &&
-            [(NSHTTPURLResponse *)response statusCode] == 200)
-            body = ESPNDashboardWithHeadlines(dashboard, news, league);
+        if ([news length] || [clips length])
+            body = ESPNDashboardWithHeadlines(dashboard, news, clips, league, sectionOnly);
         dispatch_async(dispatch_get_main_queue(), ^{
             [self deliverBody:body headers:headers status:status asked:asked];
         });
