@@ -370,6 +370,22 @@ device needs: when the clip's JSON arrives, RE-SPNPad hands its HLS to the app's
 own `MPMoviePlayerController` (the class the app already carries, measured in its
 binary) and opens it fullscreen over the page, which stays behind it.
 
+On the iPhone, and on the iPad's page behind that player, the drawn button was a
+second one: reported on 2026-12-07, a tapped clip showed the page's own arrow over
+the video's own control (the real one behind it), and the clip played inside the
+page, not full screen. Two causes, both fixed in 1.10.3. The page draws no button
+of its own any more: the video's native control is the only one. And the app's web
+views allow inline media, which is what kept the tap in the page; each one is told
+`setAllowsInlineMediaPlayback:NO` when the clip page is handed over, so the tap
+goes to the device's full-screen player. That answer is read when the clip starts,
+so the sweep is repeated — at once, at 0.6 s and at 1.2 s — and the page asks for
+full screen on its own `play` event as well, for a view this protocol never
+reaches. The page itself is checked on the Mac, with no device in the loop:
+`clang -fobjc-arc -framework Foundation tweak/tests/pages_test.m -o /tmp/pt`,
+which walks the video page's markup (one control, no drawn button, the full-screen
+ask, both media URLs over http). A device could not be reached for a tap on
+2026-12-07 (the iPhone was off), so the tap itself is still the user's to see.
+
 That player first showed a **black screen**, and the reason was this protocol
 itself: it intercepts every request, media included, and the AVFoundation loads a
 playlist and its segments on a thread of its own, where a connection started by

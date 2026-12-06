@@ -4,10 +4,43 @@
 //
 // Nothing here is a page the app still serves itself. Each one is built from the
 // JSON the site API answers with, and each is deliberately plain: one stylesheet
-// in the head, tables, no script -- the UIWebView on 6.1.3 has no ES6 and no
-// flexbox.
+// in the head, tables, no ES6 and no flexbox -- the UIWebView on 6.1.3 has
+// neither. Only the video page carries a script, and it is three lines for the
+// clip's full-screen player.
 
 #import <Foundation/Foundation.h>
+#include <TargetConditionals.h>
+
+#if TARGET_OS_IPHONE
+#import <UIKit/UIKit.h>
+
+// A 6.1.3 web view plays a <video> inside the page itself when it allows
+// inline media, and the app's own views do: the clip started inside its page,
+// under a button the page drew. The clip belongs in the device's full-screen
+// player, so every web view is told not to allow it. That answer is read when
+// the clip starts, which is why the sweep is repeated: a view built after the
+// page was handed over still gets it.
+static void ESPNFullScreenClips(void) {
+    NSMutableArray *stack = [NSMutableArray array];
+    for (UIWindow *window in [[UIApplication sharedApplication] windows])
+        [stack addObject:window];
+    while ([stack count]) {
+        UIView *view = [stack lastObject];
+        [stack removeLastObject];
+        if ([view isKindOfClass:[UIWebView class]])
+            [(UIWebView *)view setAllowsInlineMediaPlayback:NO];
+        [stack addObjectsFromArray:[view subviews]];
+    }
+}
+
+// The clip's page is handed over just before its web view starts the clip, so
+// the first sweep is at once and the later ones cover a view built after it.
+static void ESPNFullScreenClipsSoon(void) {
+    for (int i = 0; i < 3; i++)
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(i * 0.6 * NSEC_PER_SEC)),
+                       dispatch_get_main_queue(), ^{ ESPNFullScreenClips(); });
+}
+#endif
 
 // The box score page: the app's STATS tab, the standings tab and the video page
 // are all this page with a different body. Kept in one place so they share the
@@ -53,14 +86,6 @@ static NSString *ESPNBoxScorePageWidth(NSString *title, NSString *body, double w
          ".story a{color:#79b8ff;text-decoration:none}"
          ".player{position:relative;max-width:640px;margin:0 auto}"
          ".player video{display:block;width:100%%;background:#000}"
-         // A 6.1.3 web view shows a video's poster but no control until it is
-         // tapped, so the poster carries a button of its own: a tap opens the
-         // clip's mp4 in the device's player, while the video under it keeps the
-         // HLS for the inline player.
-         ".player .play{position:absolute;left:50%%;top:50%%;width:64px;height:64px;"
-         "margin:-32px 0 0 -32px;background:rgba(0,0,0,.6);border:2px solid #fff;"
-         "border-radius:34px;color:#fff;font:26px/58px Helvetica,Arial,sans-serif;"
-         "text-align:center;text-decoration:none}"
          // The iPad's story page is a full-screen web view, where 12 px across
          // 768 pt is unreadable: a wide page gets the reader's type and measure.
          "@media (min-width:480px){.story{font-size:16px;line-height:1.55}"
@@ -365,14 +390,20 @@ static NSString *ESPNVideoHTML(NSData *json) {
         poster = [@"http://" stringByAppendingString:[poster substringFromIndex:8]];
     NSMutableString *body = [NSMutableString string];
     [body appendString:@"<div class=bar>VIDEO</div><div class=story>"];
+    // One button, the video's own: the page used to draw a second one on top
+    // of it, so the real control sat behind that drawn arrow and a tap on the
+    // drawn one played the clip inside the page.
     [body appendFormat:@"<div class=player><video id=v controls=\"controls\" width=\"100%%\""
                        " poster=\"%@\" src=\"%@\"></video>",
                        ESPNHTMLEscape(poster ?: @""), ESPNHTMLEscape(hls)];
-    // The button plays the video element itself: a tap is the gesture iOS 6
-    // wants for that, and nothing navigates, so a web view whose delegate
-    // swallows its links (the iPad app's does) still starts the clip.
-    [body appendString:@"<a class=play href=\"#\" onclick=\"var v=document.getElementById('v');"
-                   "if(v){v.play();}return false;\">&#9654;</a>"];
+    // The page's own button played the clip inside the page, and the video's
+    // real control was behind that arrow: the button is gone, and the play
+    // event asks for full screen when the view has started the clip inline
+    // anyway. A view that plays it in the device's own player is already there.
+    [body appendString:@"<script>var v=document.getElementById('v');"
+                   "if(v&&v.webkitEnterFullScreen)v.addEventListener('play',function(){"
+                   "if(v.webkitDisplayingFullscreen===false)v.webkitEnterFullScreen();},false);"
+                   "</script>"];
     [body appendString:@"</div>"];
     if ([headline length]) [body appendFormat:@"<h2>%@</h2>", ESPNHTMLEscape(headline)];
     if ([description length]) [body appendFormat:@"<p>%@</p>", ESPNHTMLEscape(description)];
