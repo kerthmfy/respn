@@ -22,6 +22,20 @@ static void expect(NSString *what, NSString *got, NSString *want) {
     }
 }
 
+// An image is answered over http, where the CDNs still answer (measured
+// 2026-12-07: https on a.espncdn.com answers 000 on this device), so a logo's
+// candidate is the same image with the plain scheme.
+static void expectPlainHTTP(NSString *what, NSString *asked, NSString *want) {
+    NSArray *c = ESPNCandidatesForURL([NSURL URLWithString:asked]);
+    if ([c count] != 1) {
+        printf("FAIL %s (%lu candidates)\n", [what UTF8String],
+               (unsigned long)[c count]);
+        failures++;
+        return;
+    }
+    expect(what, [[c objectAtIndex:0] absoluteString], want);
+}
+
 static void expectPassThrough(NSString *what, NSURL *url) {
     NSArray *c = ESPNCandidatesForURL(url);
     if ([c count] == 0) printf("ok   %s (passed through)\n", [what UTF8String]);
@@ -81,8 +95,9 @@ int main(void) {
         // Not ours: the app's own keyed API, images, story pages.
         expectPassThrough(@"api.espn.com", [NSURL URLWithString:
             @"http://api.espn.com/v1/sports?apikey=uwdsx56xd2grh4hjs3xmpbkw"]);
-        expectPassThrough(@"a.espncdn.com logo", [NSURL URLWithString:
-            @"https://a.espncdn.com/combiner/i?img=/i/teamlogos/nfl/500/kc.png&w=100"]);
+        expectPlainHTTP(@"a.espncdn.com logo",
+            @"https://a.espncdn.com/combiner/i?img=/i/teamlogos/nfl/500/kc.png&w=100",
+            @"http://a.espncdn.com/combiner/i?img=/i/teamlogos/nfl/500/kc.png&w=100");
         expectPassThrough(@"m.espn.com story", [NSURL URLWithString:
             @"https://m.espn.com/mobile/apps/reg/login"]);
 
@@ -140,8 +155,9 @@ int main(void) {
 
         expect(@"sport parsed out of a URL", ESPNLeagueInURL([NSURL URLWithString:
             @"http://www.espn.com/x/events?sport=college-football&lang=en"]), @"college-football");
-        expectPassThrough(@"cdn image has no sport", [NSURL URLWithString:
-            @"https://a.espncdn.com/combiner/i?img=/i/teamlogos/nfl/500/kc.png"]);
+        expectPlainHTTP(@"cdn image has no sport",
+            @"https://a.espncdn.com/combiner/i?img=/i/teamlogos/nfl/500/kc.png",
+            @"http://a.espncdn.com/combiner/i?img=/i/teamlogos/nfl/500/kc.png");
 
         // A real league must NOT get a fallback bolted on.
         NSArray *nfl = ESPNCandidatesForURL([NSURL URLWithString:

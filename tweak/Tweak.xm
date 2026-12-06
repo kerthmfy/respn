@@ -913,6 +913,10 @@ static NSData *ESPNVideosPayload(NSData *clips, NSString *refreshURL) {
     [self.client URLProtocol:self didLoadData:data];
     [self.client URLProtocolDidFinishLoading:self];
 
+    // The clip's own web view made this request, so it is there to be told to
+    // hand the clip to the device's full-screen player.
+    if (self.videoPageMode) ESPNFullScreenClipsSoon();
+
     NSString *dialed = ([self.candidates count] ?
                         [[self.candidates objectAtIndex:0] absoluteString] : nil);
     ESPNLog([[self request] HTTPMethod], [[[self request] URL] absoluteString], dialed, 200,

@@ -212,6 +212,10 @@ static double PadPanelWidth(void) {
                   cacheStoragePolicy:NSURLCacheStorageAllowed];
             [self.client URLProtocol:self didLoadData:body];
             [self.client URLProtocolDidFinishLoading:self];
+            // The clip's page has one button, the video's own: the view is told
+            // to hand the clip to the device's full-screen player, not to play
+            // it inside the page.
+            if (self.pageMode == 2) ESPNFullScreenClipsSoon();
             PadLog([[self request] HTTPMethod], [[[self request] URL] absoluteString],
                    [target absoluteString], (status ? status : 200),
                    (long long)[body length],
