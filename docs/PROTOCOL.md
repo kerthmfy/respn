@@ -344,7 +344,9 @@ and `posterImages` live:
 | `espnmedia-cdn.akamaized.net/espn/media/common/wsc/2026/1206/42c6…/42c6….jpg` | `200`, 164 771 B, 0.1 s |
 
 Since 1.9.0 RE-SPNPad points each item's `image.uri` at that copy, with the
-same host-and-prefix swap and plain http. Measured on the iPad: the Videos panel
+same host-and-prefix swap and plain http; since 1.10.4 the live clips replace
+the items as well, because the list itself was stale (see *The board's
+refresh* below). Measured on the iPad: the Videos panel
 draws its frames (`capture/screens/scorecenter-ipad-videos-2026-12-06.png`), and a
 tapped clip opens `m.espn.com/general/video?vid=<id>`, which is answered with
 the clip page (see above), whose `<video>` takes the clip's HLS playlist
@@ -456,6 +458,51 @@ things this took:
   zero range, so the Cold Hard Facts check matched story items with no
   `headline` too, and the old stories came back with them. The empty check
   comes first.
+
+### The board's refresh, 2026-12-07
+
+Refreshed on the iPad, the Videos and Headlines panels came back unchanged,
+and the Videos tiles stayed black. Two causes, measured on the device:
+
+* The news endpoint had started refusing both site API names' primary: the
+  board's news fetch asked `site.api.espn.com`, which answered "Access Denied"
+  (403, 441 B) for every user agent, on the device and on the Mac, where
+  `site.web.api.espn.com` answered the same news (200, 57 213 B, 12 articles).
+  The rebuild only ran when that fetch answered (`if ([news length] && ...)`),
+  so **nothing** was rebuilt: the 2015 headline items stayed, and so did the
+  videos' dead posters, even though that rewrite does not need the news at all.
+  1.10.4 asks `site.web.api.espn.com`, and retries the other name if it fails.
+* The app's own video list is stale, not just its posters: its newest NBA clip
+  was `2026-12-06T01:58:10Z` (id 50699823), where the clips API had
+  `2026-12-06T22:15:52Z` (50707482), so pointing the posters at the CDN copy
+  left the old clips in the list. 1.10.4 fetches the live clips
+  (`content.core.api.espn.com/v1/video/clips?limit=12`, 123 964 B, 1.3 s) and
+  replaces the section's items with them, in the app's own item shape
+  (`duration` `(1:18)` from the API's seconds, `image.uri`, `link.uri`
+  `vid=<id>&appsrc=sc`, `shareURL`, `location`).
+
+A refresh is not the board: the app asks `dashboard?sport=nba&update&fetch=
+dashboard:sections:1` (videos) or `...sections:2` (headlines), and expects that
+**one** section back. The board's rebuild found no headlines section in the
+videos payload and added one, so a videos refresh came back with two; 1.10.4
+tells the builder it is one section (`sectionOnly`), and no section is added
+or invented there. A scores section (`...sections:0`, which the app re-asks
+every 31 s) wants neither the news nor the clips: it is handed back as it
+arrived, and nothing is fetched for it.
+
+Measured on the iPad on 2026-12-07, asking the app's own URLs through its own
+protocol:
+
+| asked | handed over |
+|---|---|
+| the board | 30 062 B, events 7, videos **12**, headlines **12** |
+| `sections:1` (videos) | 8 311 B, one section, **12** live clips, posters on `espnmedia-cdn.akamaized.net` |
+| `sections:2` (headlines) | 7 754 B, one section, **12** live stories, `2026-12-06T16:08:47Z` |
+| `sections:0` (scores) | 1 812 B, unchanged, nothing fetched |
+
+The first story is "Fantasy basketball adds and NBA bets" (16:08:47Z) and the
+first clip is "South Dakota State Jackrabbits vs. Illinois State Redbirds: Game
+Highlights" (22:15:52Z), both from December 6, 2026.
 
 ### The iPad's standings panel, 2026-12-06
 

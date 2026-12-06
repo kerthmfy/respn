@@ -129,11 +129,39 @@ static BOOL ESPNIsHeadlinesURL(NSURL *url) {
     return ([[url path] rangeOfString:@"/headlines/build"].location != NSNotFound);
 }
 
+// Some Akamai edges answer the site API with "Access Denied" -- a 403 and an
+// HTML page, not a verdict about the league -- while other edges serve the very
+// same URL. Which edge a name resolves to is not ours to choose, and a refreshed
+// scoreboard and the headlines tab cannot both lose that coin toss. ESPN serves
+// the same payload on both site API names, so a 403 is retried on the other one
+// before the candidate counts as a miss.
+static NSURL *ESPNAlternateSiteHostURL(NSURL *url) {
+    NSString *host = [[url host] lowercaseString];
+    NSString *alt = nil;
+    if ([host isEqualToString:@"site.api.espn.com"])
+        alt = @"site.web.api.espn.com";
+    else if ([host isEqualToString:@"site.web.api.espn.com"])
+        alt = @"site.api.espn.com";
+    if (![alt length]) return nil;
+
+    NSMutableString *out = [NSMutableString stringWithFormat:@"%@://%@", [url scheme], alt];
+    NSString *path = [url path];
+    if ([path length]) [out appendString:path];
+    NSString *query = [url query];
+    if ([query length]) [out appendFormat:@"?%@", query];
+    return [NSURL URLWithString:out];
+}
+
 static NSURL *ESPNHeadlinesNewsURL(NSString *league) {
     NSString *sportPath = ESPNSportPathForLeague(league);
     if ([sportPath length] == 0) return nil;
+    // Measured on 2026-12-07: site.api.espn.com answers this route with
+    // "Access Denied", 403 and 441 B, for every user agent, on the Mac and on
+    // the device, where site.web.api.espn.com answers the same news: 200,
+    // 57 213 B. That is why no headline was ever live, and the board kept its
+    // July 2015 items.
     return [NSURL URLWithString:[NSString stringWithFormat:
-        @"http://site.api.espn.com/apis/site/v2/sports/%@/news"
+        @"http://site.web.api.espn.com/apis/site/v2/sports/%@/news"
          "?region=us&lang=en&contentorigin=espn&limit=12", sportPath]];
 }
 

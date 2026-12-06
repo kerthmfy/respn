@@ -243,14 +243,89 @@ static NSString *ESPNLiveVideoImage(NSString *uri) {
             stringByAppendingString:[uri substringFromIndex:[dead length]]];
 }
 
+// A clip's length arrives as seconds from the site API and as "(0:24)" from the
+// app's own feed, which is the shape the board's section parses.
+static NSString *ESPNClipDurationText(id value) {
+    if ([value isKindOfClass:[NSString class]]) return value;
+    if (![value isKindOfClass:[NSNumber class]]) return nil;
+    NSInteger seconds = [value integerValue];
+    if (seconds <= 0) return nil;
+    return [NSString stringWithFormat:@"(%ld:%02ld)", (long)(seconds / 60),
+            (long)(seconds % 60)];
+}
+
+// The live clips, in the shape the app's own Videos section draws, for the
+// section's items and for the board's: `headline`, `description`, the poster on
+// the CDN copy, `link.uri` with the clip's id, `shareURL` and the page the app
+// opens. The app's own list was measured stale on 2026-12-07: its newest NBA
+// clip was `2026-12-06T01:58:10Z`, where the clips API had
+// `2026-12-06T22:15:52Z`.
+static NSArray *ESPNVideoSectionItems(NSData *clips, NSString *league) {
+    id root = nil;
+    if ([clips length]) root = [NSJSONSerialization JSONObjectWithData:clips options:0 error:NULL];
+    NSArray *videos = ESPNArrayValue(root, @"videos");
+    if (![videos isKindOfClass:[NSArray class]]) videos = [NSArray array];
+
+    NSMutableArray *items = [NSMutableArray arrayWithCapacity:[videos count]];
+    for (NSDictionary *v in videos) {
+        if (![v isKindOfClass:[NSDictionary class]]) continue;
+        id value = [v objectForKey:@"id"];
+        NSString *sid = [value isKindOfClass:[NSNumber class]] ? [value stringValue] : value;
+        NSString *headline = ESPNStringValue(v, @"headline");
+        if (![sid isKindOfClass:[NSString class]] || [sid length] == 0) continue;
+        if ([headline length] == 0) continue;
+        NSString *desc = ESPNStringValue(v, @"description");
+        NSString *when = ESPNStringValue(v, @"lastModified");
+        NSString *poster = ESPNStringValue(
+            ESPNDictValue(ESPNDictValue(v, @"posterImages"), @"default"), @"href");
+        if ([poster length] == 0) poster = ESPNStringValue(v, @"thumbnail");
+        if ([[poster lowercaseString] hasPrefix:@"https://"])
+            poster = [@"http://" stringByAppendingString:[poster substringFromIndex:8]];
+
+        NSMutableDictionary *item = [NSMutableDictionary dictionary];
+        [item setObject:sid forKey:@"id"];
+        [item setObject:headline forKey:@"headline"];
+        [item setObject:(desc ?: headline) forKey:@"description"];
+        [item setObject:(when ?: @"") forKey:@"itemDate"];
+        NSString *duration = ESPNClipDurationText([v objectForKey:@"duration"]);
+        if ([duration length]) [item setObject:duration forKey:@"duration"];
+        if ([poster length])
+            [item setObject:[NSDictionary dictionaryWithObject:poster forKey:@"uri"]
+                     forKey:@"image"];
+        if ([league length])
+            [item setObject:[NSDictionary dictionaryWithObjectsAndKeys:
+                             league, @"league", league, @"sport", nil] forKey:@"omniture"];
+        [item setObject:[NSDictionary dictionaryWithObjectsAndKeys:
+                         @"internal", @"type",
+                         @"video", @"format",
+                         @"", @"defaultFormat",
+                         [NSString stringWithFormat:@"vid=%@&appsrc=sc", sid], @"uri",
+                         @"", @"deleteUri", nil] forKey:@"link"];
+        [item setObject:[NSString stringWithFormat:@"http://www.espn.com/video/clip?id=%@", sid]
+                 forKey:@"shareURL"];
+        [item setObject:[NSString stringWithFormat:@"http://m.espn.com/general/video.mp4?id=%@", sid]
+                 forKey:@"location"];
+        [items addObject:item];
+    }
+    return items;
+}
+
 // The iPad's board carries its headlines and its videos in the dashboard
 // payload, and both have frozen on the app's side of the wire: measured on
 // 2026-12-06, every NBA headline is from July 2015 (`itemDate`
 // `2015-07-15T22:07:43Z`) and every video poster is on a host that answers
-// 504. The live news replaces the headlines section's items, the clips' posters
-// are pointed at the CDN copy, and the app's Cold Hard Facts cell is dropped:
+// 504. The live news replaces the headlines section's items, the live clips
+// replace the videos section's, and the app's Cold Hard Facts cell is dropped:
 // its own page is a static 2015 fact, the same on every request.
-static NSData *ESPNDashboardWithHeadlines(NSData *dashboard, NSData *news, NSString *league) {
+//
+// A section refresh hands over one section, not the board (`sections:1` is the
+// videos, `sections:2` the headlines), and the app expects one back: a
+// headlines section is not added there, and a section the payload does not
+// carry is not invented. `clips` may be nil, and then the posters are pointed
+// at the CDN copy instead.
+static NSData *ESPNDashboardWithHeadlines(NSData *dashboard, NSData *news,
+                                          NSData *clips, NSString *league,
+                                          BOOL sectionOnly) {
     id root = nil;
     if ([dashboard length])
         root = [NSJSONSerialization JSONObjectWithData:dashboard
@@ -277,8 +352,9 @@ static NSData *ESPNDashboardWithHeadlines(NSData *dashboard, NSData *news, NSStr
         }
         // Some boards have no Headlines section at all (measured 2026-12-06:
         // NCAAF, NCAAM, EPL and LaLiga), and the panel would stay empty. The
-        // section is added in the app's own shape, after the others.
-        if (!found) {
+        // section is added in the app's own shape, after the others -- on a
+        // board, never on a single section handed over for a refresh.
+        if (!found && !sectionOnly) {
             NSDictionary *section = [NSDictionary dictionaryWithObjectsAndKeys:
                 @"headlines", @"type",
                 @"Headlines", @"header",
@@ -290,12 +366,20 @@ static NSData *ESPNDashboardWithHeadlines(NSData *dashboard, NSData *news, NSStr
         }
     }
 
-    // The videos' titles are live; only their posters are on the dead host.
+    // The videos' list is stale and its posters are on the dead host: the live
+    // clips replace the items where they arrived, and the posters are pointed
+    // at the CDN copy where they did not.
+    NSArray *liveClips = ESPNVideoSectionItems(clips, league);
     for (NSDictionary *section in sections) {
         if (![section isKindOfClass:[NSDictionary class]]) continue;
         if ([ESPNStringValue(section, @"type") caseInsensitiveCompare:@"videos"] != NSOrderedSame)
             continue;
         for (NSDictionary *sectionBody in ESPNArrayValue(section, @"contents")) {
+            if ([liveClips count]) {
+                [(NSMutableDictionary *)sectionBody setObject:liveClips forKey:@"contents"];
+                changed = YES;
+                continue;
+            }
             for (NSDictionary *item in ESPNArrayValue(sectionBody, @"contents")) {
                 NSDictionary *image = ESPNDictValue(item, @"image");
                 NSString *uri = ESPNStringValue(image, @"uri");

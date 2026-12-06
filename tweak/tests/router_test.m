@@ -176,17 +176,17 @@ int main(void) {
         NSArray *hlCandidates = ESPNCandidatesForURLPreferring(hlTop, @"nfl");
         expect(@"headlines warm goes straight to the league",
             [[hlCandidates objectAtIndex:0] absoluteString],
-            @"http://site.api.espn.com/apis/site/v2/sports/football/nfl/news"
+            @"http://site.web.api.espn.com/apis/site/v2/sports/football/nfl/news"
              "?region=us&lang=en&contentorigin=espn&limit=12");
         expect(@"headlines warm walk keeps the rest behind it",
             [[hlCandidates lastObject] absoluteString],
-            @"http://site.api.espn.com/apis/site/v2/sports/soccer/eng.1/news"
+            @"http://site.web.api.espn.com/apis/site/v2/sports/soccer/eng.1/news"
              "?region=us&lang=en&contentorigin=espn&limit=12");
 
         NSArray *hlCold = ESPNCandidatesForURL(hlTop);
         expect(@"headlines cold starts at the first league, not the dead slug",
             [[hlCold objectAtIndex:0] absoluteString],
-            @"http://site.api.espn.com/apis/site/v2/sports/football/nfl/news"
+            @"http://site.web.api.espn.com/apis/site/v2/sports/football/nfl/news"
              "?region=us&lang=en&contentorigin=espn&limit=12");
         if ([hlCold count] == [ESPNTopFallbackLeagues() count])
             printf("ok   headlines cold walk has every league\n");
@@ -236,7 +236,7 @@ int main(void) {
         NSArray *hlNews = ESPNCandidatesForURL(hlTop);
         expect(@"headlines top walks leagues as news",
             [[hlNews objectAtIndex:0] absoluteString],
-            @"http://site.api.espn.com/apis/site/v2/sports/football/nfl/news"
+            @"http://site.web.api.espn.com/apis/site/v2/sports/football/nfl/news"
              "?region=us&lang=en&contentorigin=espn&limit=12");
         if ([hlNews count] == [ESPNTopFallbackLeagues() count])
             printf("ok   headlines top has one news URL per league\n");
@@ -247,13 +247,13 @@ int main(void) {
             @"http://scores.espn.com/allsports/scorecenter/v3/headlines/build?sport=nba&lang=en"]);
         expect(@"headlines nba goes to the nba news list",
             [[hlNbaNews objectAtIndex:0] absoluteString],
-            @"http://site.api.espn.com/apis/site/v2/sports/basketball/nba/news"
+            @"http://site.web.api.espn.com/apis/site/v2/sports/basketball/nba/news"
              "?region=us&lang=en&contentorigin=espn&limit=12");
 
         NSArray *hlWarm = ESPNCandidatesForURLPreferring(hlTop, @"nba");
         expect(@"headlines warm starts at the cached league",
             [[hlWarm objectAtIndex:0] absoluteString],
-            @"http://site.api.espn.com/apis/site/v2/sports/basketball/nba/news"
+            @"http://site.web.api.espn.com/apis/site/v2/sports/basketball/nba/news"
              "?region=us&lang=en&contentorigin=espn&limit=12");
 
         // Fixture naming, used by both the probe and the fixture server.
@@ -284,7 +284,7 @@ int main(void) {
             @"http://site.api.espn.com/apis/v2/sports/racing/nascar-premier/standings");
         expect(@"racing headlines goes to the site API",
             [ESPNHeadlinesNewsURL(@"auto") absoluteString],
-            @"http://site.api.espn.com/apis/site/v2/sports/racing/nascar-premier/news"
+            @"http://site.web.api.espn.com/apis/site/v2/sports/racing/nascar-premier/news"
              "?region=us&lang=en&contentorigin=espn&limit=12");
         expect(@"f1 stands alone",
             [ESPNStandingsAPIURL(@"f1", NO) absoluteString],

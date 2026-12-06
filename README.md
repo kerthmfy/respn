@@ -12,9 +12,11 @@ Not affiliated with ESPN.
   iPad's Home is its myESPN panel, so the app opens on the NBA board instead;
   the drawer still opens every other sport, and the dead Sign In is hidden)
 - Headlines, from ESPN's live news, on both apps: the iPad's board
-  swaps its July 2015 payload items for the live ones
+  swaps its July 2015 payload items for the live ones, and a pulled
+  Headlines panel asks the live news again
 - Videos: ESPN's live clips, and a tapped clip plays in the device's own
-  full-screen player; the iPad's tiles draw their posters from the live CDN
+  full-screen player; the iPad's tiles draw their posters from the live CDN,
+  and a pulled Videos panel swaps its stale list for the live clips
 - A game's STATS, RECAP and PREVIEW, rebuilt from ESPN's own game JSON
 - An article, rebuilt from ESPN's own story HTML, on both apps: a
   tapped headline is a reader page, not ESPN's website

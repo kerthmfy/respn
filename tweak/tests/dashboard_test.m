@@ -1,0 +1,159 @@
+// Checks what the iPad's board and its section refreshes are handed: the live
+// headlines, the live clips, and exactly one section back for a section.
+// Build and run on the Mac:
+//
+//   clang -fobjc-arc -framework Foundation tweak/tests/dashboard_test.m -o /tmp/dt && /tmp/dt
+//
+// It is not compiled into the tweak (Theos only globs the tweak directory
+// itself, and this lives in tests/). The payloads are the shapes the app asked
+// for on 2026-12-07, trimmed to what the builder reads.
+
+#import <Foundation/Foundation.h>
+#import "../ESPNPages.h"
+
+static int failures = 0;
+
+static void expect(BOOL yes, NSString *what) {
+    if (yes) {
+        printf("ok   %s\n", [what UTF8String]);
+        return;
+    }
+    printf("FAIL %s\n", [what UTF8String]);
+    failures++;
+}
+
+static NSData *json(NSString *text) {
+    return [text dataUsingEncoding:NSUTF8StringEncoding];
+}
+
+static NSArray *sectionsOf(NSData *payload) {
+    id root = [NSJSONSerialization JSONObjectWithData:payload options:0 error:NULL];
+    return ESPNArrayValue(ESPNDictValue(root, @"dashboard"), @"sections");
+}
+
+static NSArray *itemsOf(NSDictionary *section) {
+    NSMutableArray *items = [NSMutableArray array];
+    for (NSDictionary *body in ESPNArrayValue(section, @"contents"))
+        [items addObjectsFromArray:ESPNArrayValue(body, @"contents")];
+    return items;
+}
+
+// One section in the app's own shape, with the items it was measured with.
+static NSData *oneSection(NSString *type, NSString *header, NSArray *items) {
+    NSMutableString *payload = [NSMutableString stringWithFormat:
+        @"{\"dashboard\":{\"sections\":[{\"type\":\"%@\",\"header\":\"%@\","
+         "\"contents\":[{\"sort\":\"itemDate\",\"contents\":[", type, header];
+    for (NSString *item in items) {
+        if (![payload hasSuffix:@"["]) [payload appendString:@","];
+        [payload appendString:item];
+    }
+    [payload appendString:@"]}]}]}}"];
+    return json(payload);
+}
+
+// One item of each kind, as the app's payload carried it.
+static NSString *const kVideoItem =
+    @"{\"duration\":\"(0:24)\",\"image\":{\"uri\":\"https://media.video-cdn.espn.com"
+     "/images/wsc/2026/1206/aaaa/aaaa.jpg\"},"
+     "\"link\":{\"type\":\"internal\",\"format\":\"video\",\"uri\":\"vid=1&appsrc=sc\"},"
+     "\"itemDate\":\"2026-12-06T01:58:10Z\",\"headline\":\"Stale clip\",\"id\":\"1\"}";
+
+static NSString *const kStoryItem =
+    @"{\"link\":{\"type\":\"internal\",\"format\":\"story\",\"uri\":\"storyId=2&appsrc=sc\"},"
+     "\"description\":\"A July 2015 story.\",\"itemDate\":\"2015-07-15T22:07:43Z\","
+     "\"linkText\":\"Old headline\",\"lastModified\":\"Wednesday, July 15, 2015\","
+     "\"id\":\"2\"}";
+
+static NSString *const kFactsItem =
+    @"{\"lastModified\":\"TAP FOR MORE FACTS\",\"headline\":\"Coors Light Cold Hard Facts\","
+     "\"description\":\"The Spurs' loss Monday snapped an eight-game win streak.\","
+     "\"link\":{\"type\":\"internal\",\"format\":\"\",\"uri\":\"http://m.espn.com/general/facts\"}}";
+
+int main(void) {
+    NSData *clips = json(
+        @"{\"videos\":["
+         "{\"id\":50707482,\"headline\":\"Live one\",\"description\":\"Live one.\","
+         "\"lastModified\":\"2026-12-06T22:15:52Z\",\"duration\":78,"
+         "\"posterImages\":{\"default\":{\"href\":\"https://espnmedia-cdn.akamaized.net"
+         "/espn/media/common/wsc/2026/1206/bbbb/bbbb_default.jpg\"}}},"
+         "{\"id\":50707481,\"headline\":\"Live two\",\"duration\":45}]}");
+    NSData *news = json(
+        @"{\"articles\":["
+         "{\"id\":\"9\",\"headline\":\"Live story\",\"description\":\"Live story.\","
+         "\"published\":\"2026-12-06T16:08:47Z\"},"
+         "{\"id\":\"8\",\"headline\":\"Second live story\","
+         "\"published\":\"2026-12-06T07:04:36Z\"}]}");
+
+    // A videos section refresh: the stale list is replaced by the live clips,
+    // their posters on the CDN copy, and one section comes back.
+    NSData *videoSection = oneSection(@"videos", @"Videos",
+        [NSArray arrayWithObject:kVideoItem]);
+    NSData *rebuilt = ESPNDashboardWithHeadlines(videoSection, nil, clips, @"nba", YES);
+    NSArray *sections = sectionsOf(rebuilt);
+    expect([sections count] == 1, @"a videos refresh keeps one section");
+    NSArray *items = [sections count] ? itemsOf([sections objectAtIndex:0]) : nil;
+    expect([items count] == 2, @"the live clips replace the stale list");
+    if ([items count] == 2) {
+        NSDictionary *first = [items objectAtIndex:0];
+        NSString *image = ESPNStringValue(ESPNDictValue(first, @"image"), @"uri");
+        expect([image hasPrefix:@"http://espnmedia-cdn.akamaized.net/"],
+               @"a live clip's poster is on the CDN copy");
+        expect([ESPNStringValue(first, @"duration") isEqualToString:@"(1:18)"],
+               @"a clip's seconds print as the app's own length");
+        expect([ESPNStringValue(first, @"itemDate") isEqualToString:@"2026-12-06T22:15:52Z"],
+               @"the live clip's date is kept");
+        NSString *link = ESPNStringValue(ESPNDictValue(first, @"link"), @"uri");
+        expect([link hasPrefix:@"vid=50707482"], @"the clip's id is in its link");
+    }
+
+    // The same section with no clips: the posters are pointed at the CDN copy.
+    NSData *posters = ESPNDashboardWithHeadlines(videoSection, nil, nil, @"nba", YES);
+    sections = sectionsOf(posters);
+    items = [sections count] ? itemsOf([sections objectAtIndex:0]) : nil;
+    NSString *poster = [items count]
+        ? ESPNStringValue(ESPNDictValue([items objectAtIndex:0], @"image"), @"uri") : nil;
+    expect([poster hasPrefix:@"http://espnmedia-cdn.akamaized.net/"],
+           @"a stale video's poster is pointed at the CDN copy");
+
+    // A headlines section refresh: the July 2015 stories and the Cold Hard
+    // Facts cell go, the live stories come, and one section comes back.
+    NSData *headlineSection = oneSection(@"headlines", @"Headlines",
+        [NSArray arrayWithObjects:kStoryItem, kFactsItem, nil]);
+    rebuilt = ESPNDashboardWithHeadlines(headlineSection, news, nil, @"nba", YES);
+    sections = sectionsOf(rebuilt);
+    expect([sections count] == 1, @"a headlines refresh keeps one section");
+    items = [sections count] ? itemsOf([sections objectAtIndex:0]) : nil;
+    expect([items count] == 2, @"the live stories replace the 2015 ones");
+    if ([items count]) {
+        NSDictionary *first = [items objectAtIndex:0];
+        expect([ESPNStringValue(first, @"itemDate") isEqualToString:@"2026-12-06T16:08:47Z"],
+               @"a live story's date is the live one");
+        expect(![ESPNStringValue(first, @"linkText") isEqualToString:@"Coors Light Cold Hard Facts"],
+               @"the Cold Hard Facts cell is gone");
+    }
+
+    // A board with no Headlines section gets one; a section never does.
+    NSMutableString *board = [NSMutableString stringWithString:
+        @"{\"dashboard\":{\"sections\":[{\"type\":\"videos\",\"header\":\"Videos\","
+         "\"contents\":[{\"sort\":\"itemDate\",\"contents\":["];
+    [board appendString:kVideoItem];
+    [board appendString:@"]}]}]}}"];
+    sections = sectionsOf(ESPNDashboardWithHeadlines(json(board), news, clips, @"nba", NO));
+    expect([sections count] == 2, @"a board without headlines gets one");
+    sections = sectionsOf(ESPNDashboardWithHeadlines(videoSection, news, clips, @"nba", YES));
+    expect([sections count] == 1, @"a section never gets a headlines one bolted on");
+
+    // A scores section is handed back as it arrived: it is refreshed every
+    // 31 s, and it wants neither the news nor the clips.
+    NSData *scores = oneSection(@"events", @"Scores",
+        [NSArray arrayWithObject:@"{\"id\":\"1\"}"]);
+    NSData *untouched = ESPNDashboardWithHeadlines(scores, news, clips, @"nba", YES);
+    expect([untouched isEqualToData:scores], @"a scores section is left alone");
+
+    if (failures) {
+        printf("\n%d checks failed\n", failures);
+        return 1;
+    }
+    printf("\nall checks passed\n");
+    return 0;
+}
