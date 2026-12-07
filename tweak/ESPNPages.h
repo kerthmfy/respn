@@ -380,6 +380,30 @@ static NSDictionary *ESPNDrawerSportIn(NSDictionary *node, NSString *name) {
     return nil;
 }
 
+// A PickCenter button carries no `format` at all, only a share URL that leaves
+// the app, so a missing format is a miss too -- it is not an unknown shape.
+// Only an element that is not a dictionary with a `link` is kept: an empty bar
+// is worse than a dead button.
+static BOOL ESPNButtonIsRevivable(id button) {
+    if (![button isKindOfClass:[NSDictionary class]]) return YES;
+    id link = [(NSDictionary *)button objectForKey:@"link"];
+    if (![link isKindOfClass:[NSDictionary class]]) return YES;
+    id format = [(NSDictionary *)link objectForKey:@"format"];
+    if (![format isKindOfClass:[NSString class]]) return NO;
+    return ([(NSString *)format caseInsensitiveCompare:@"gamecast"] == NSOrderedSame);
+}
+
+static NSArray *ESPNRevivableButtons(NSArray *buttons) {
+    if (![buttons isKindOfClass:[NSArray class]]) return buttons;
+    NSUInteger total = [buttons count];
+    if (total == 0) return buttons;
+    NSMutableArray *kept = [NSMutableArray arrayWithCapacity:total];
+    for (id button in buttons) {
+        if (ESPNButtonIsRevivable(button)) [kept addObject:button];
+    }
+    return ([kept count] == total) ? buttons : kept;
+}
+
 // The iPad's board is its payload's sections side by side (SCORES, VIDEOS,
 // HEADLINES, STANDINGS), and the STANDINGS panel is a `webview` section whose
 // `url` is the board's own standings route. The app's own payload carries it
@@ -576,7 +600,28 @@ static NSData *ESPNDashboardWithHeadlines(NSData *dashboard, NSData *news,
     NSArray *sections = ESPNArrayValue(board, @"sections");
     if (![sections count]) return dashboard;
 
+    // Every game's own `buttons` array is filtered here: tickets and PickCenter
+    // leave the app, and a watch link is a video page that is just as dead
+    // (see ESPNRevivableButtons). The iPad has no button-bar class to hook --
+    // `ESPNSCMacroButtonsView` is not in ScoreCenterXL at all (checked on the
+    // device on 2026-12-07), so the bar is rebuilt in the payload instead.
     BOOL changed = NO;
+    for (NSDictionary *section in sections) {
+        if (![section isKindOfClass:[NSDictionary class]]) continue;
+        for (NSDictionary *body in ESPNArrayValue(section, @"contents")) {
+            if (![body isKindOfClass:[NSDictionary class]]) continue;
+            for (NSDictionary *event in ESPNArrayValue(body, @"contents")) {
+                if (![event isKindOfClass:[NSDictionary class]]) continue;
+                NSArray *buttons = ESPNArrayValue(event, @"buttons");
+                if (![buttons count]) continue;
+                NSArray *kept = ESPNRevivableButtons(buttons);
+                if (kept == buttons) continue;
+                [(NSMutableDictionary *)event setObject:kept forKey:@"buttons"];
+                changed = YES;
+            }
+        }
+    }
+
     NSArray *live = ESPNHeadlineItems(news, league);
     if ([live count]) {
         BOOL found = NO;

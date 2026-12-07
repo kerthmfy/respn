@@ -376,29 +376,9 @@ static NSString *ESPNRecapHTML(NSData *json) { return ESPNArticleHTML(json, NO);
 // pre-game preview all resolve to it), so the bar is rebuilt from those alone
 // and lays its buttons out again for the smaller set.
 //
-// A PickCenter button carries no `format` at all, only a share URL that leaves
-// the app, so a missing format is a miss too -- it is not an unknown shape.
-// Only an element that is not a dictionary with a `link` is kept: an empty bar
-// is worse than a dead button.
-static BOOL ESPNButtonIsRevivable(id button) {
-    if (![button isKindOfClass:[NSDictionary class]]) return YES;
-    id link = [(NSDictionary *)button objectForKey:@"link"];
-    if (![link isKindOfClass:[NSDictionary class]]) return YES;
-    id format = [(NSDictionary *)link objectForKey:@"format"];
-    if (![format isKindOfClass:[NSString class]]) return NO;
-    return ([(NSString *)format caseInsensitiveCompare:@"gamecast"] == NSOrderedSame);
-}
-
-static NSArray *ESPNRevivableButtons(NSArray *buttons) {
-    if (![buttons isKindOfClass:[NSArray class]]) return buttons;
-    NSUInteger total = [buttons count];
-    if (total == 0) return buttons;
-    NSMutableArray *kept = [NSMutableArray arrayWithCapacity:total];
-    for (id button in buttons) {
-        if (ESPNButtonIsRevivable(button)) [kept addObject:button];
-    }
-    return ([kept count] == total) ? buttons : kept;
-}
+// The button filter itself is in the page builders, where both apps reach it
+// (see ESPNButtonIsRevivable): the game screen's bar is rebuilt there before
+// either app draws it.
 
 // Declared here because the app does not ship its headers. This one owns the
 // board, the tab bar and the ad slot under them, so it is where that slot is

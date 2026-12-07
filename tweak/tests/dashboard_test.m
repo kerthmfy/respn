@@ -184,6 +184,28 @@ int main(void) {
              dataUsingEncoding:NSUTF8StringEncoding]],
            @"a board that has one is left as it is");
 
+    // A game's own `buttons` array: tickets and PickCenter leave the app, and a
+    // watch link is a video page that is just as dead, so only the tweak's own
+    // gamecast link is kept (the iPad has no button-bar class to hook).
+    NSDictionary *game = [NSJSONSerialization JSONObjectWithData:
+        [@"{\"dashboard\":{\"sections\":[{\"header\":\"Scores\",\"type\":\"events\","
+         "\"contents\":[{\"contents\":[{\"macroHeader\":\"PHI @ ATL\",\"buttons\":["
+         "{\"text\":\"Recap\",\"link\":{\"format\":\"gamecast\",\"uri\":\"x\"}},"
+         "{\"text\":\"Tickets\",\"link\":{\"format\":\"tickets\",\"uri\":\"y\"}},"
+         "{\"text\":\"PickCenter\",\"link\":{\"share\":{}}},"
+         "{\"text\":\"Watch\",\"link\":{\"format\":\"video\",\"uri\":\"z\"}}]}]}]}]}}"
+         dataUsingEncoding:NSUTF8StringEncoding] options:0 error:NULL];
+    NSData *gameData = [NSJSONSerialization dataWithJSONObject:game options:0 error:NULL];
+    NSData *drawn = ESPNDashboardWithHeadlines(gameData, nil, nil, @"nba", NO);
+    id gameRoot = [NSJSONSerialization JSONObjectWithData:drawn options:0 error:NULL];
+    NSDictionary *section = [ESPNArrayValue(ESPNDictValue(gameRoot, @"dashboard"), @"sections") objectAtIndex:0];
+    NSDictionary *event = [ESPNArrayValue([ESPNArrayValue(section, @"contents") objectAtIndex:0], @"contents") objectAtIndex:0];
+    NSArray *buttons = ESPNArrayValue(event, @"buttons");
+    expect([buttons count] == 1, @"only the gamecast button is left");
+    if ([buttons count] == 1)
+        expect([[ESPNStringValue([buttons objectAtIndex:0], @"text") copy]
+                   isEqualToString:@"Recap"], @"and it is the recap one");
+
     if (failures) {
         printf("\n%d checks failed\n", failures);
         return 1;
