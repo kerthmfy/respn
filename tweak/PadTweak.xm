@@ -439,12 +439,12 @@ static double PadPanelWidth(void) {
                                     statusCode:status
                                    HTTPVersion:@"HTTP/1.1"
                                   headerFields:headers];
-    // The drawer's Favorite Sports rows come from here: the app's own are
-    // personalization links, and signed out it never draws them. Its Sports
-    // section gets the row of every sport it never listed, so the boards it
-    // does not carry can be opened too.
+    // The drawer's Favorite Sports bar is dead: its rows are the app's own
+    // personalization links, and signed out it never draws them. It is removed
+    // here, and the drawer's Sports section gets the row of every sport it
+    // never listed, so the boards it does not carry can be opened too.
     if (ESPNIsMainURL([[self request] URL])) {
-        body = ESPNDrawerWithFavourites(body, ESPNFavouriteLeagues());
+        body = ESPNDrawerWithoutFavouriteSports(body);
         body = ESPNDrawerWithSports(body, ESPNMenuLeagueRows());
     }
     [self.client URLProtocol:self didReceiveResponse:clean
@@ -793,9 +793,10 @@ static void PadOpenOnABoard(void) { PadOpenOnABoardAttempt(0); }
     @autoreleasepool {
         [NSURLProtocol registerClass:[RESPNPadProtocol class]];
         // The drawer's menu is the app's own cached copy, not a request: its
-        // Favorite Sports rows and its Sports rows are written before it draws.
+        // dead Favorite Sports section is removed and its Sports rows are
+        // written before it draws.
         PadLog(@"prefs", nil, nil,
-               ESPNDrawerInPreferences(ESPNFavouriteLeagues(), ESPNMenuLeagueRows()), 0, 0);
+               ESPNDrawerInPreferences(ESPNMenuLeagueRows()), 0, 0);
         // The favourite teams' alerts, beside the iPhone's own: this dylib's
         // fetches carry this dylib's handled key, so its own protocol passes
         // them straight through.

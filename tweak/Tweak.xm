@@ -796,13 +796,13 @@ static NSData *ESPNVideosPayload(NSData *clips, NSString *refreshURL) {
     return [NSJSONSerialization dataWithJSONObject:payload options:0 error:NULL];
 }
 
-// The drawer's menu: its Favorite Sports section is filled from the store, and
-// its Sports section gets the row of every sport the app never listed, so the
+// The drawer's menu: its dead Favorite Sports section is removed, and its
+// Sports section gets the row of every sport the app never listed, so the
 // boards it does not carry can be opened too.
 - (void)deliverMenu {
     NSData *menu = self.probeBuffer;
     if (ESPNIsMainURL([[self request] URL])) {
-        menu = ESPNDrawerWithFavourites(menu, ESPNFavouriteLeagues());
+        menu = ESPNDrawerWithoutFavouriteSports(menu);
         menu = ESPNDrawerWithSports(menu, ESPNMenuLeagueRows());
     }
     NSHTTPURLResponse *resp =
@@ -1080,8 +1080,9 @@ didReceiveAuthenticationChallenge:(NSURLAuthenticationChallenge *)challenge {
     @autoreleasepool {
         [NSURLProtocol registerClass:[RESPNProtocol class]];
         // The drawer's menu is the app's own cached copy, not a request: its
-        // Favorite Sports rows and its Sports rows are written before it draws.
-        ESPNDrawerInPreferences(ESPNFavouriteLeagues(), ESPNMenuLeagueRows());
+        // dead Favorite Sports section is removed and its Sports rows are
+        // written before it draws.
+        ESPNDrawerInPreferences(ESPNMenuLeagueRows());
         // The favourite teams' alerts, on the device's own notification queue.
         // Nothing here polls until the store has a favourite team and one of the
         // two switches is on.

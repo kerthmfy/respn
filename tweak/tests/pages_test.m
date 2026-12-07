@@ -62,32 +62,39 @@ int main(void) {
            @"a clip with no source says so");
     expect(!has(none, @"<video"), @"a clip with no source draws no player");
 
-    // The drawer's Favorite Sports section: filled with the sports the store
-    // has a favourite team in, in the app's own sport row shape.
+    // The drawer's Favorite Sports bar is dead, and it is removed: its rows are
+    // the app's own personalization links, which the app never answers signed
+    // out (measured 2026-12-07: the section drew as a bar with nothing under
+    // it). It goes whether the menu names it (`mysports`) or only heads it
+    // "Favorite Sports", and every other section keeps its place.
     NSString *menu =
         @"{\"menu\":{\"contents\":["
          "{\"header\":\"\",\"contents\":[{\"name\":\"Home\",\"type\":\"item\"}]},"
          "{\"header\":\"Favorite Sports\",\"name\":\"mysports\",\"contents\":[]},"
          "{\"header\":\"Sports\",\"contents\":["
          "{\"name\":\"MLB\",\"link\":{\"uri\":\"sport=mlb\"}},"
-         "{\"name\":\"NBA\",\"link\":{\"uri\":\"sport=nba\"}}]}]}}";
-    NSArray *leagues = [NSArray arrayWithObjects:@"nba", @"xfl", nil];
-    NSData *drawn = ESPNDrawerWithFavourites([menu dataUsingEncoding:NSUTF8StringEncoding],
-                                              leagues);
-    id root = [NSJSONSerialization JSONObjectWithData:drawn options:0 error:NULL];
+         "{\"name\":\"NBA\",\"link\":{\"uri\":\"sport=nba\"}}]},"
+         "{\"header\":\"Favorite Sports\",\"contents\":[]}]}}";
+    NSData *pruned = ESPNDrawerWithoutFavouriteSports([menu dataUsingEncoding:NSUTF8StringEncoding]);
+    id root = [NSJSONSerialization JSONObjectWithData:pruned options:0 error:NULL];
     NSArray *sections = ESPNArrayValue(ESPNDictValue(root, @"menu"), @"contents");
-    NSArray *sports = nil;
-    for (NSDictionary *section in sections)
-        if ([ESPNStringValue(section, @"name") isEqualToString:@"mysports"])
-            sports = ESPNArrayValue(section, @"contents");
-    expect([sports count] == 1, @"the favourite sports are the store's, and only those");
-    if ([sports count] == 1) {
-        expect([[ESPNStringValue([sports objectAtIndex:0], @"name") copy] isEqualToString:@"NBA"],
-               @"the row is the app's own sport row, which opens the NBA board");
-        expect([[ESPNStringValue(ESPNDictValue([sports objectAtIndex:0], @"link"), @"uri") copy]
-                   isEqualToString:@"sport=nba"],
-               @"its link is the board, not a personalization");
+    expect([sections count] == 2, @"the Favorite Sports bar is removed, and only it");
+    if ([sections count] == 2) {
+        expect([[ESPNStringValue([sections objectAtIndex:1], @"header") copy]
+                   isEqualToString:@"Sports"],
+               @"the Sports rows keep their place");
     }
+
+    // A drawer that carries no favourite section is left byte for byte as it
+    // came, so a menu the app drew itself is never rewritten.
+    NSString *plainMenu =
+        @"{\"menu\":{\"contents\":["
+         "{\"header\":\"\",\"contents\":[{\"name\":\"Home\",\"type\":\"item\"}]},"
+         "{\"header\":\"Sports\",\"contents\":["
+         "{\"name\":\"MLB\",\"link\":{\"uri\":\"sport=mlb\"}}]}]}}";
+    NSData *plain = [plainMenu dataUsingEncoding:NSUTF8StringEncoding];
+    expect([ESPNDrawerWithoutFavouriteSports(plain) isEqualToData:plain],
+           @"a drawer with no Favorite Sports bar is left as it is");
 
     // The drawer's Sports section gets the row of every sport the app never
     // listed: the WNBA has a board (measured 2026-12-07: `dashboard?sport=wnba`
