@@ -93,6 +93,13 @@ static NSString *ESPNQueryValue(NSURL *url, NSString *key) {
     return nil;
 }
 
+// The drawer's menu payload: its Favorite Sports rows are the app's own
+// personalization links, so they are never drawn for a signed-out app.
+static BOOL ESPNIsMainURL(NSURL *url) {
+    if (!ESPNIsLegacyHost([[url host] lowercaseString])) return NO;
+    return ([[url path] rangeOfString:@"/allsports/scorecenter/main"].location != NSNotFound);
+}
+
 // The Home the drawer opens: its scfeed is empty for a signed-out app, so the
 // board the app opens on is dialled there instead.
 static BOOL ESPNIsHomeFeedURL(NSURL *url) {

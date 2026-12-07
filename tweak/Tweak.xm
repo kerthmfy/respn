@@ -584,6 +584,8 @@ static void ESPNStripAdBandSoon(void) {
 @property (nonatomic, assign) BOOL videosListMode;
 @property (nonatomic, assign) BOOL videoPageMode;
 @property (nonatomic, assign) BOOL storyPageMode;
+// The drawer's menu: the one payload that is held only to be rebuilt.
+@property (nonatomic, assign) BOOL mainMode;
 // The URL this connection is actually dialing, so a 403 can be retried on the
 // other site API name without losing which candidate we were on.
 @property (nonatomic, strong) NSURL *dialTarget;
@@ -792,6 +794,28 @@ static NSData *ESPNVideosPayload(NSData *clips, NSString *refreshURL) {
         [NSDictionary dictionaryWithObjectsAndKeys:(refreshURL ?: @""), @"url", nil], @"refresh",
         nil];
     return [NSJSONSerialization dataWithJSONObject:payload options:0 error:NULL];
+}
+
+// The drawer's menu, with the Favorite Sports section filled from the store.
+- (void)deliverMenu {
+    NSData *menu = self.probeBuffer;
+    if (ESPNIsMainURL([[self request] URL]))
+        menu = ESPNDrawerWithFavourites(menu, ESPNFavouriteLeagues());
+    NSHTTPURLResponse *resp =
+        [[NSHTTPURLResponse alloc] initWithURL:[[self request] URL]
+                                    statusCode:200
+                                   HTTPVersion:@"HTTP/1.1"
+                                  headerFields:@{@"Content-Type": @"application/json",
+                                                 @"Content-Length":
+                                                     [NSString stringWithFormat:@"%lu",
+                                                      (unsigned long)[menu length]]}];
+    [self.client URLProtocol:self didReceiveResponse:resp
+          cacheStoragePolicy:NSURLCacheStorageAllowed];
+    if ([menu length]) [self.client URLProtocol:self didLoadData:menu];
+    [self.client URLProtocolDidFinishLoading:self];
+    ESPNLog([[self request] HTTPMethod], [[[self request] URL] absoluteString], nil, 200,
+            (long long)[menu length],
+            ([NSDate timeIntervalSinceReferenceDate] - self.startedAt) * 1000.0, NO, 1);
 }
 
 - (BOOL)probeHasContent {
@@ -1013,6 +1037,12 @@ didReceiveAuthenticationChallenge:(NSURLAuthenticationChallenge *)challenge {
     if (self.boxScoreMode || self.recapMode || self.standingsMode ||
         self.videoPageMode || self.storyPageMode) {
         [self deliverBoxScore];
+        self.connection = nil;
+        return;
+    }
+
+    if (self.mainMode) {
+        [self deliverMenu];
         self.connection = nil;
         return;
     }
