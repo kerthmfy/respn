@@ -133,7 +133,10 @@ static double PadPanelWidth(void) {
         [self fetchPage:page];
         return;
     }
-    self.candidates = ESPNCandidatesForURLPreferring(url, nil);
+    // The Home row of the drawer asks for the myESPN panel, which a signed-out
+    // app has nothing to draw in, so the default sport's board is dialled there.
+    self.candidates = ESPNCandidatesForURLPreferring(
+        url, ESPNIsHomeFeedURL(url) ? ESPNDefaultSport() : nil);
     if ([self.candidates count] == 0) {
         [self dial:url];
         return;
