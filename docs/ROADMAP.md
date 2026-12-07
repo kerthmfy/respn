@@ -217,6 +217,28 @@ instead of taken from the app.
   Settings page's own taps, a live final score, a queued start arriving after a
   force-quit, the notice bar's 6 s screenshot, and the iPhone's drawer rows.
 
+## Every board's own category, 1.11.3
+
+A board's STANDINGS panel was the app's dead route: `standings/build?sport=…`
+answered `403` for a soccer or a college board, and for F1 it was answered with
+NASCAR's standings, the board nearest the sport's name.
+
+- **The app's group is ESPN's league id** (measured on the iPad on 2026-12-07:
+  `soccer/leagues/eng.1` is 700, `esp.1` 740 and `usa.1` 770), so the category
+  of every board is generated from ESPN's own league list: 333 leagues, 520
+  boards, in `tweak/ESPNCategories.h`. A board ESPN no longer lists (a folded
+  league, a country's lower division) keeps its sport's own league, so no board
+  is left without a category and none is invented.
+- **Headlines and Standings ask it** (`ESPNCategoryInURL`), and a game's own
+  `ncb/gamecast?…` maps to its college board's box score.
+- **Measured on the iPad on 2026-12-07**: the F1 board asked
+  `sports/racing/f1/standings` (200, 3 884 B) and not NASCAR's, the Premier
+  League's `sports/soccer/eng.1/standings` (200), LaLiga's
+  `sports/soccer/esp.1/standings` (200), and the app's own six kept theirs.
+  The college boards' STANDINGS tab was not pressed on the device: it is not a
+  control the development channel can reach, so those two rest on the router
+  tests (`ncf&groupId=80` → `football/college-football`).
+
 ## Next steps
 
 1. Logo timeouts, 0.8.2. An image that fails is retried once on the other CDN

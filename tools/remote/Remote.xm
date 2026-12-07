@@ -31,6 +31,7 @@
 //   page                   push RE-SPN onto Settings' navigation stack
 //   cells                  the visible table's cells: label, and checkmark
 //   cellrow T S R          select row R of section S in table T
+//   segment NAME           select the board's own tab, by its title
 //   tap X Y              hit-test the window at a point (points, not pixels)
 //   back                 pop the top navigation controller
 //   shot                 render the window to Documents/espn-shot.png
@@ -681,6 +682,33 @@ static void RunCommand(NSString *line, NSMutableString *out) {
         Append(out, @"selecting %@ in %@", ip, NSStringFromClass([table class]));
         if ([d respondsToSelector:@selector(tableView:didSelectRowAtIndexPath:)])
             [d tableView:table didSelectRowAtIndexPath:ip];
+        return;
+    }
+    if ([cmd isEqualToString:@"segment"] && [parts count] >= 2) {
+        // A board's tabs are a segmented control, and selecting its segment is
+        // the app's own path: a control press is not a touch-up inside it.
+        NSString *needle = [[line substringFromIndex:[@"segment " length]]
+                             stringByTrimmingCharactersInSet:
+                             [NSCharacterSet whitespaceAndNewlineCharacterSet]];
+        NSMutableArray *stack = [NSMutableArray arrayWithObject:[w rootViewController].view];
+        while ([stack count]) {
+            UIView *v = [stack lastObject];
+            [stack removeLastObject];
+            if ([v isKindOfClass:[UISegmentedControl class]]) {
+                UISegmentedControl *seg = (UISegmentedControl *)v;
+                for (NSUInteger i = 0; i < [seg numberOfSegments]; i++) {
+                    NSString *title = [seg titleForSegmentAtIndex:i];
+                    if (![title length]) continue;
+                    if ([title caseInsensitiveCompare:needle] != NSOrderedSame) continue;
+                    [seg setSelectedSegmentIndex:(NSInteger)i];
+                    [seg sendActionsForControlEvents:UIControlEventValueChanged];
+                    Append(out, @"segment %lu shows \"%@\"", (unsigned long)i, title);
+                    return;
+                }
+            }
+            [stack addObjectsFromArray:[v subviews]];
+        }
+        Append(out, @"no segment shows \"%@\"", needle);
         return;
     }
     if ([cmd isEqualToString:@"state"]) {

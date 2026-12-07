@@ -26,7 +26,9 @@ Not affiliated with ESPN.
   phone's own player, and the iPad's tiles draw their posters from the live CDN.
 - **A game's STATS, RECAP and PREVIEW** — rebuilt from ESPN's own game data.
 - **Articles** — a tapped headline opens a clean reader page, not ESPN's website.
-- **Standings** — drawn from ESPN's own standings data, on both apps.
+- **Standings** — drawn from ESPN's own standings data, on both apps, and on
+  every board the drawer opens: the board's Headlines and Standings ask that
+  sport's own category, from F1 to the Premier League.
 - **Favourite teams** — the teams you follow, saved on the phone. No ESPN
   account and no sign-in. The drawer's dead Favorite Sports bar is removed, and
   the row the app keeps for a sport inside "More Sports" is lifted into the

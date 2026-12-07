@@ -1,6 +1,6 @@
 Package: dev.kerthmfy.respn
 Name: RE-SPN
-Version: 1.11.2
+Version: 1.11.3
 Architecture: iphoneos-arm
 Description: RE-SPN. Brings the ESPN ScoreCenter app back to life on iOS 6.
  ScoreCenter 3.2 asks scores.espn.com, which no longer answers; this tweak
