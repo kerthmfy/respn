@@ -8,7 +8,10 @@ include $(THEOS)/makefiles/common.mk
 # (ScoreCenterXL) are separate builds with their own routes, so each gets its own
 # code instead of one dylib answering for both.
 TWEAK_NAME = RESPN RESPNPad
-RESPN_FILES = Tweak.xm
+# The store and the alert code are one copy each, built into both dylibs: the
+# two apps are separate processes and cannot share an object, so they share the
+# preferences domain instead (ESPNStore.h) and each runs its own check.
+RESPN_FILES = Tweak.xm ESPNStore.m ESPNNotify.m ESPNNotifier.m
 RESPN_FRAMEWORKS = Foundation UIKit CoreGraphics
 # -marm is REQUIRED, not an optimisation choice.
 #
@@ -19,7 +22,7 @@ RESPN_FRAMEWORKS = Foundation UIKit CoreGraphics
 # like "the tweak never loaded" / "Substrate is broken".
 # Never drop this flag.
 RESPN_CFLAGS = -fobjc-arc -Wno-deprecated-declarations -Wno-unused-function -marm
-RESPNPad_FILES = PadTweak.xm
+RESPNPad_FILES = PadTweak.xm ESPNStore.m ESPNNotify.m ESPNNotifier.m
 RESPNPad_FRAMEWORKS = Foundation UIKit CoreGraphics MediaPlayer
 RESPNPad_CFLAGS = -fobjc-arc -Wno-deprecated-declarations -Wno-unused-function -marm
 

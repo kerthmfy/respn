@@ -75,18 +75,65 @@ the device on 2026-12-06: `capture/screens/settings-re-spn-2026-12-06.png`.
 It was built the same way as UG Revived's page, a `PSListController` with a
 header view and one group whose footer carries the text.
 
+## Favourite teams and notices, 1.11.0
+
+- **The store.** Favourites, the two switches, the check interval and the iPad's
+  board are one plist, `dev.kerthmfy.respn.plist`. It is not a shared
+  preferences domain: measured on the iPad on 2026-12-07, a value written to
+  `/var/mobile/Library/Preferences` was read as unset by the app (its
+  CFPreferences land in its own container), and the same file in
+  `/var/mobile/Applications/<uuid>/Library/Preferences` was read at once. Both
+  places are written and the newest copy is read, so the sandboxed app and the
+  Settings bundle see each other either way. The app's own preferences
+  (`com.espn.ScoreCenterXL.plist`) are left alone.
+- **The team lists.**
+  `site.web.api.espn.com/apis/site/v2/sports/<sport>/teams` answers 200: NBA 30
+  teams (134 851 B), NCAAM 365 (1 484 842 B), NCAAF 763 (1 313 510 B). Without
+  `limit` the college lists stop at 50 of their teams, so `?limit=1000` is
+  always sent. Racing lists no teams at all
+  (`racing/nascar-premier/teams` answers 302 with a 302 B body), so NASCAR and
+  Formula 1 are not offered: they are ranked by driver.
+- **The alerts** are the device's own local notifications. A game start is
+  queued ahead of time from the team's `nextEvent`, so it arrives with the app
+  closed, and it is withdrawn and queued again when the game moves; a final
+  score is posted by a check while the app runs, from the scoreboard's
+  `status.type.state` going `post`. A game is announced once, by `kind:event`
+  in the store, and that record is pruned after a week. Measured on the iPad on
+  2026-12-07: an NBA favourite produced one final notice ("Final: PHX 110, HOU
+  121") and one queued start ("HOU @ LAC", 2026-12-11T03:30Z), and two later
+  checks posted nothing.
+- **A notice while the app is open** is handed to the app delegate by iOS rather
+  than drawn, so the delegate's delivery method is taken over and the notice is
+  drawn as a bar under the status bar. Measured on the iPad: the bar drew
+  "Final: PHX 110, HOU 121" over the board, and the status bar stayed readable.
+- **The scoreboard is not a place to follow a team.** The iPhone's tiles are
+  native cells the app rebuilds on every refresh, and neither dylib hooks their
+  class; the iPad's panels are rebuilt on every layout, which is why
+  `PadFitBoard` installs itself again on each request. A gesture put on a tile
+  would not survive, so favourites live in Settings, and the iPad's board pick
+  now reads the default sport from there.
+- **The Settings page** is four groups: favourite teams with their count, the
+  two switches and the check interval with a test notice, the iPad's default
+  board, and the acknowledgement. Measured on the iPad on 2026-12-07: the mark,
+  the version and the credit are unchanged, and the page reads the store the app
+  wrote (its footer said "1 favourite team" with only the app's container file
+  present). The Settings side's *writes* were not exercised: the iPad's touch
+  injector does not move the screen (checked again), so no row was tapped. The
+  write path is the same store code the tests cover, and it writes the shared
+  file the app is measured to read.
+
 ## Next steps
 
-1. Standings tab, from the v2 standings payload above: two conference blocks of
-   fifteen rows, each with W-L, PCT, GB and seed.
-2. Logo timeouts, 0.8.2. An image that fails is retried once on the other CDN
+1. Logo timeouts, 0.8.2. An image that fails is retried once on the other CDN
    name, images get a 12 s leash instead of 25 s, and the host that stopped
    answering gets 6 s. A run on the device sits at 0 timeouts. The retry path
    itself was never seen: forcing a failure by pointing `a.espncdn.com` at
    `127.0.0.1` in `/etc/hosts` did not reach the app, which kept answering
    `200`, so the retry is covered by the router tests and the mirror is checked
    live, but it has not fired end to end.
-3. Synthesizer for `v3/events`. Only if ESPN drops `www.espn.com/allsports`
+2. Synthesizer for `v3/events`. Only if ESPN drops `www.espn.com/allsports`
    altogether. Until then the host swap is enough.
-4. Local notifications for favourite teams (game starts, final score). The
-   scoreboard already has the data, and no server or API key is needed.
+3. A Settings-side write on the device, once a tap injector works on the iPad:
+   one tap on a team is all it needs, and the app's next check would say
+   whether it arrived.
+

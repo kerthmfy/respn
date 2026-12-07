@@ -2,43 +2,77 @@
 
 # RE-SPN
 
-RE-SPN is a tweak that answers the app's old requests on the device itself, using ESPN's own JSON as the source.
+RE-SPN makes the old ESPN ScoreCenter app work again on iPhone and iPad.
+
+ESPN shut down the servers that app talks to, so it stopped updating: old
+scores, a blank Home, headlines from 2015. RE-SPN answers those requests on the
+phone itself, using ESPN's own current data, so the app works as it used to —
+and adds the one thing it never had: your favourite teams, with a notice when
+their game starts or ends.
 
 Not affiliated with ESPN.
 
 ## What works
 
-- Home, the drawer and every sport's scoreboard, with team logos (signed out, the
-  iPad's Home is its myESPN panel, so the app opens on the NBA board instead;
-  the drawer still opens every other sport, and the dead Sign In is hidden)
-- Headlines, from ESPN's live news, on both apps: the iPad's board
-  swaps its July 2015 payload items for the live ones, and a pulled
-  Headlines panel asks the live news again
-- Videos: ESPN's live clips, and a tapped clip plays in the device's own
-  full-screen player; the iPad's tiles draw their posters from the live CDN,
-  and a pulled Videos panel swaps its stale list for the live clips
-- A game's STATS, RECAP and PREVIEW, rebuilt from ESPN's own game JSON
-- An article, rebuilt from ESPN's own story HTML, on both apps: a
-  tapped headline is a reader page, not ESPN's website
-- Standings, drawn from ESPN's own standings data, on both apps: the
-  iPad's panel is a page of this tweak's, not the payload's text
+- **Scores** — Home, the drawer and every sport's board, with team logos. The
+  iPad opens on the NBA board (or the sport picked in Settings) instead of a
+  blank panel.
+- **Headlines** — ESPN's live news, on both apps, including a Headlines panel
+  that refreshes when pulled.
+- **Videos** — ESPN's live clips. A tapped clip plays full screen in the
+  phone's own player, and the iPad's tiles draw their posters from the live CDN.
+- **A game's STATS, RECAP and PREVIEW** — rebuilt from ESPN's own game data.
+- **Articles** — a tapped headline opens a clean reader page, not ESPN's website.
+- **Standings** — drawn from ESPN's own standings data, on both apps.
+- **Favourite teams** — the teams you follow, saved on the phone. No ESPN
+  account and no sign-in.
+- **Notices** — one when a favourite team's game starts, and one when a game it
+  plays in ends.
 
+## Settings
+
+Settings › RE-SPN. On the iPad it is at the bottom of the Settings sidebar.
+
+- **Favourite Teams** — pick a sport, then the teams you follow.
+- **Game start** and **Final score** — the two kinds of notice, each on or off.
+- **Check every** — how often the app asks ESPN while you are using it.
+- **Default sport** — the board the iPad opens on.
+- **Send a test notice** — a notice five seconds from now; leave Settings to
+  see it.
+
+Favourites cover the sports ESPN lists teams for: NFL, NBA, NHL, NCAAF, NCAAM,
+WNBA, MLB, MLS, the Premier League and LaLiga. NASCAR and Formula 1 are ranked by
+driver, and ESPN's team list does not carry them.
+
+## What the notices are, honestly
+
+- **A game start** is handed to iOS ahead of time, so it still arrives after
+  ScoreCenter has been closed. If a game is moved, its queued start moves with
+  it, and a game that is no longer next is withdrawn.
+- **A final score** is found while the app is open. There is no final score once
+  ScoreCenter has been force-quit: iOS 6 does not let an app run in the
+  background, and this tweak does not pretend otherwise.
+- Notices are the phone's own, so they are muted in Settings › Notifications,
+  and one that arrives while the app is on screen is drawn as a bar at the top
+  instead of being swallowed.
+- Long-pressing a scoreboard tile is not a way to follow a team: the app rebuilds
+  its boards on every refresh, so a gesture added there would be lost. Teams are
+  managed in Settings.
 
 ## Requirements
 
 - A jailbroken device on iOS 6 with Mobile Substrate
 - The ESPN ScoreCenter app 3.2 (386) on iPhone, or ScoreCenterXL 3.1.3 on iPad.
-  get either with [Veteris](https://repo.victorlobe.me)
-- PreferenceLoader, which lists the Settings page; Cydia installs it with the package
+  Get either with [Veteris](https://repo.victorlobe.me)
+- PreferenceLoader, which lists the Settings page; Cydia installs it with the
+  package
 
 Tested on an iPhone 4S and an iPad 2, both on iOS 6.1.3. The package carries two
 dylibs: **RE-SPN** for the iPhone app and **RE-SPNPad** for the iPad app, each
 loaded only into its own.
-
 
 ## Install
 
 1. In Cydia, add the source `https://kerthmfy.github.io/repo/`.
 2. Install **RE-SPN**.
 3. Open ScoreCenter.
-
