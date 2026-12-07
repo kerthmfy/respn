@@ -79,6 +79,11 @@ extern void ESPNUnscheduleStart(NSString *eventId);
 extern NSDictionary *ESPNCachedTeams(NSString *slug);
 extern void ESPNCacheTeams(NSString *slug, NSArray *teams);
 
+// A test notice the Settings page asks for: ScoreCenter posts it at its next
+// check, where its own bar is drawn, and the next check clears it.
+extern BOOL ESPNTestNoticeDue(void);
+extern void ESPNSetTestNoticeDue(BOOL due);
+
 // The Mac tests point the store at a file of their own; nothing else calls it.
 extern void ESPNStoreUseFile(NSString *path);
 

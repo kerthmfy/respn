@@ -16,7 +16,13 @@ static void ESPNShowNotice(NSString *text) {
 
     // Its own window, not a view in the app's: the app lays its own views out
     // again on every tab change, and a bar put among them would be moved.
-    UIWindow *window = [[UIWindow alloc] initWithFrame:[[UIScreen mainScreen] bounds]];
+    //
+    // The bounds of the app's own window, not the screen's: the screen is
+    // always the portrait frame, so a bar made from it was drawn down the left
+    // edge of a landscape iPad, its text on its side (measured 2026-12-07).
+    UIWindow *app = [[UIApplication sharedApplication] keyWindow];
+    CGRect bounds = app ? [app bounds] : [[UIScreen mainScreen] bounds];
+    UIWindow *window = [[UIWindow alloc] initWithFrame:bounds];
     window.windowLevel = UIWindowLevelAlert;
     window.backgroundColor = [UIColor clearColor];
     window.userInteractionEnabled = NO;   // the bar is read, never tapped

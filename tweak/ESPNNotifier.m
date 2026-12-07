@@ -206,6 +206,15 @@ static NSData *ESPNFetch(NSURL *url, NSTimeInterval timeout) {
         return;
     }
 
+    // A test notice from the Settings page is posted here, where the app draws
+    // its own bar: iOS hands a notice to the delegate instead of drawing it
+    // while the app is open, so one posted by Settings is never drawn there.
+    if (ESPNTestNoticeDue()) {
+        ESPNSetTestNoticeDue(NO);
+        ESPNPost(@"RE-SPN test notice: a game start reads like this.", @"test",
+                  @"test", nil);
+    }
+
     double now = [NSDate timeIntervalSinceReferenceDate];
     BOOL wantScores = (ESPNFinalAlertsEnabled() && now >= sNextScores);
     BOOL wantSchedule = (ESPNStartAlertsEnabled() && now >= sNextSchedule);

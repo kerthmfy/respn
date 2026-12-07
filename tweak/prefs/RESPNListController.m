@@ -37,9 +37,9 @@ static PSSpecifier *sFavouritesGroup = nil;
         [alerts setProperty:@"Game starts are handed to iOS, so they arrive even after "
                             "ScoreCenter is closed. Final scores are found while the app "
                             "is open. Both arrive as the device's own notifications.\n\n"
-                            "The test notice is drawn here at once, and again as the "
-                            "phone's own ten seconds from now; leave Settings to see "
-                            "that one."
+                            "The test notice is drawn here at once, and ScoreCenter "
+                            "posts it at its next check; press Home to see it as the "
+                            "phone's own one."
                      forKey:@"footerText"];
         [list addObject:alerts];
         [list addObject:[PSSpecifier preferenceSpecifierNamed:@"Game start"
@@ -131,19 +131,14 @@ static PSSpecifier *sFavouritesGroup = nil;
     ESPNSetFinalAlertsEnabled([value boolValue]);
 }
 
-// A notice of this page's own, through the same API the app's alerts use. It is
-// drawn here at once, and queued with iOS as well so the device's own one can be
-// seen from the Home screen: iOS hands a local notification to the app delegate
-// instead of drawing it while the app is open, so one posted from here is never
-// drawn by it.
+// A test notice of this page's own, through the same API the app's alerts use.
+// ScoreCenter posts it at its next check, where its own bar is drawn: iOS hands
+// a local notification to the app delegate instead of drawing it while the app is
+// open, so one posted from here would be swallowed by Settings. The bar is also
+// drawn here at once, so the tap says what the notice will look like.
 - (void)sendTestNotice {
     NSString *text = @"RE-SPN test notice: a game start reads like this.";
-    UILocalNotification *note = [[UILocalNotification alloc] init];
-    note.alertBody = text;
-    note.soundName = UILocalNotificationDefaultSoundName;
-    note.fireDate = [NSDate dateWithTimeIntervalSinceNow:10.0];
-    note.timeZone = [NSTimeZone defaultTimeZone];
-    [[UIApplication sharedApplication] scheduleLocalNotification:note];
+    ESPNSetTestNoticeDue(YES);
     ESPNShowNotice(text);
 }
 
