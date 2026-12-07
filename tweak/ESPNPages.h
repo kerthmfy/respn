@@ -356,6 +356,115 @@ static NSData *ESPNDrawerWithFavourites(NSData *main, NSArray *slugs) {
     return [NSJSONSerialization dataWithJSONObject:root options:0 error:NULL];
 }
 
+// The drawer's Sports section is the app's own list, and it is missing the
+// sports the app never listed: its six rows are MLB, NFL, NBA, NHL, PGA and
+// NASCAR, where the WNBA, the college boards and the two soccer leagues have a
+// board and no row (measured 2026-12-07: the section answers with those six,
+// where `dashboard?sport=wnba` answers 200 with a WNBA board, and
+// `dashboard?sport=mls` answers 200 with its own). A sport with no row cannot
+// be opened at all, and Settings' default sport fell back to the NBA row.
+//
+// `leagues` is {slug, title} per sport (ESPNMenuLeagueRows). A sport the
+// section already carries is left alone, the rows the app adds are `item`
+// rows like its own, and the new ones go before its "More Sports" group row,
+// which opens the Add Sport editor and belongs at the end.
+static NSData *ESPNDrawerWithSports(NSData *main, NSArray *leagues) {
+    if (![main length] || ![leagues count]) return main;
+    id root = [NSJSONSerialization JSONObjectWithData:main
+                                            options:NSJSONReadingMutableContainers
+                                              error:NULL];
+    NSDictionary *menu = ESPNDictValue(root, @"menu");
+    NSArray *sections = ESPNArrayValue(menu, @"contents");
+    NSDictionary *section = nil;
+    NSMutableArray *rows = nil;
+    for (NSDictionary *entry in sections) {
+        if (![entry isKindOfClass:[NSDictionary class]]) continue;
+        NSString *header = ESPNStringValue(entry, @"header");
+        // A section with no header is not the sports list: a message to nil
+        // answers NSOrderedSame, which made the first section the sports one.
+        if (![header length] ||
+            [header caseInsensitiveCompare:@"Sports"] != NSOrderedSame) continue;
+        section = entry;
+        rows = [NSMutableArray arrayWithArray:ESPNArrayValue(entry, @"contents")];
+        break;
+    }
+    if (!section || !rows) return main;
+
+    // The app's own row for a sport carries its group as well (its NASCAR row
+    // is `sport=auto&groupId=2`, measured on the device on 2026-12-07), so a
+    // row is the sport's when its link starts with `sport=<slug>`.
+    NSInteger last = (NSInteger)[rows count];
+    for (NSInteger i = 0; i < (NSInteger)[rows count]; i++) {
+        NSDictionary *row = [rows objectAtIndex:i];
+        if (![row isKindOfClass:[NSDictionary class]]) continue;
+        if ([ESPNStringValue(row, @"type") caseInsensitiveCompare:@"group"] == NSOrderedSame) {
+            last = i;
+            break;
+        }
+    }
+
+    BOOL changed = NO;
+    for (NSDictionary *league in leagues) {
+        if (![league isKindOfClass:[NSDictionary class]]) continue;
+        NSString *slug = ESPNStringValue(league, @"slug");
+        NSString *title = ESPNStringValue(league, @"title");
+        if (![slug length] || ![title length]) continue;
+        NSString *wanted = [NSString stringWithFormat:@"sport=%@", slug];
+        BOOL listed = NO;
+        for (NSDictionary *row in rows) {
+            if (![row isKindOfClass:[NSDictionary class]]) continue;
+            NSString *uri = ESPNStringValue(ESPNDictValue(row, @"link"), @"uri");
+            if (![uri hasPrefix:wanted]) continue;
+            if ([uri length] > [wanted length] &&
+                [uri characterAtIndex:[wanted length]] != '&') continue;
+            listed = YES;
+            break;
+        }
+        if (listed) continue;
+        [rows insertObject:[NSDictionary dictionaryWithObjectsAndKeys:
+                            title, @"name",
+                            @"item", @"type",
+                            [NSDictionary dictionaryWithObjectsAndKeys:
+                             @"internal", @"type",
+                             @"item", @"format",
+                             wanted, @"uri",
+                             nil], @"link",
+                            nil]
+                   atIndex:(NSUInteger)last];
+        last++;
+        changed = YES;
+    }
+    if (!changed) return main;
+    [(NSMutableDictionary *)section setObject:rows forKey:@"contents"];
+    return [NSJSONSerialization dataWithJSONObject:root options:0 error:NULL];
+}
+
+// The drawer is not asked for on every launch: the app keeps the menu it last
+// read in its own preferences, under `espnsc.bootstrap.menu` (measured on the
+// iPad, 2026-12-07: the app made no request for `main` at all, and its cache
+// carried the seven sports rows), so a rewrite of the payload never reached
+// the drawer. The cached copy is rewritten in place, with the same two
+// builders a fresh payload gets, before the app draws it.
+static NSInteger ESPNDrawerInPreferences(NSArray *favourites, NSArray *leagues) {
+    NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
+    id menu = [defaults objectForKey:@"espnsc.bootstrap.menu"];
+    if (![menu isKindOfClass:[NSDictionary class]]) return 0;
+    // The cached value is the menu itself, where a payload carries it under
+    // `menu`, so it is wrapped for the two builders and unwrapped after them.
+    NSDictionary *wrapped = [NSDictionary dictionaryWithObject:menu forKey:@"menu"];
+    NSData *plain = [NSJSONSerialization dataWithJSONObject:wrapped options:0 error:NULL];
+    if (![plain length]) return 1;
+    NSData *filled = ESPNDrawerWithFavourites(plain, favourites);
+    NSData *drawn = ESPNDrawerWithSports(filled, leagues);
+    if (![drawn length] || [drawn isEqualToData:plain]) return 2;
+    id root = [NSJSONSerialization JSONObjectWithData:drawn options:0 error:NULL];
+    id out = ESPNDictValue(root, @"menu");
+    if (![out isKindOfClass:[NSDictionary class]]) return 1;
+    [defaults setObject:out forKey:@"espnsc.bootstrap.menu"];
+    [defaults synchronize];
+    return 3;
+}
+
 // The iPad's board carries its headlines and its videos in the dashboard
 // payload, and both have frozen on the app's side of the wire: measured on
 // 2026-12-06, every NBA headline is from July 2015 (`itemDate`

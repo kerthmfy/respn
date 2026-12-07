@@ -76,6 +76,17 @@ int main(void) {
         expect(@"Formula 1 lists no teams", !ESPNLeaguePicksTeams(@"f1"));
         expectText(@"an unknown league has no title", ESPNLeagueTitle(@"xfl"), nil);
 
+        // Every league gets a drawer row: the app's own six carry its name, and
+        // the rest carry the league's own (measured 2026-12-07: the drawer lists
+        // MLB, NFL, NBA, NHL, PGA and NASCAR, and the WNBA has a board too).
+        expectText(@"the WNBA's row is named after the league",
+                   ESPNLeagueMenuTitle(@"wnba"), @"WNBA");
+        expectText(@"the app's NASCAR row keeps its own name",
+                   ESPNLeagueMenuTitle(@"auto"), @"NASCAR");
+        expectCount(@"every league has a drawer row",
+                    (NSInteger)[ESPNMenuLeagueRows() count],
+                    (NSInteger)[ESPNLeagues() count]);
+
         // Favourites: added and removed by the pair, and sorted by name.
         expectCount(@"nothing is followed yet", ESPNFavouriteCount(), 0);
         ESPNFavouriteToggle(@"nba", @"10", @"HOU", @"Houston Rockets");
@@ -119,6 +130,10 @@ int main(void) {
         expectText(@"and on the MLB once picked", ESPNDefaultSport(), @"mlb");
         ESPNSetDefaultSport(@"xfl");
         expectText(@"an unknown sport is refused", ESPNDefaultSport(), @"mlb");
+        ESPNSetDefaultSport(@"wnba");
+        expectText(@"the WNBA is a board Settings can pick",
+                   ESPNDefaultSport(), @"wnba");
+        ESPNSetDefaultSport(@"mlb");
 
         // A final is announced once, and forgotten after a week.
         expect(@"nothing has been announced", !ESPNNoticeWasSeen(@"final", @"401937096"));

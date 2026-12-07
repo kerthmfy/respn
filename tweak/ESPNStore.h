@@ -34,6 +34,13 @@ extern NSString *ESPNLeagueForDrawerTitle(NSString *title);
 extern NSString *ESPNLeagueSportPath(NSString *slug);
 extern BOOL ESPNLeaguePicksTeams(NSString *slug);
 
+// The name the drawer carries a row for, and the rows every league gets: the
+// app's own six are MLB, NFL, NBA, NHL, PGA and NASCAR, and the rest are added
+// to the drawer by the tweak (see ESPNDrawerWithSports). Each row is
+// {slug, title}: the slug the board is asked by, and the name shown.
+extern NSString *ESPNLeagueMenuTitle(NSString *slug);
+extern NSArray *ESPNMenuLeagueRows(void);
+
 // Favourites, saved on this device: no account, no ESPN sign-in. Keyed
 // "slug:teamId", so a team is added and removed by the pair the scoreboard
 // already carries and no name ever has to match.

@@ -201,6 +201,30 @@ BOOL ESPNLeaguePicksTeams(NSString *slug) {
     return [[row objectForKey:@"teams"] boolValue];
 }
 
+// The drawer's own name for the sport where it has one (the app calls its auto
+// board NASCAR), and the league's name where it has none: the WNBA, the college
+// boards and the two soccer leagues are boards without a row of their own.
+NSString *ESPNLeagueMenuTitle(NSString *slug) {
+    NSString *drawer = ESPNLeagueDrawerTitle(slug);
+    if ([drawer length]) return drawer;
+    return ESPNLeagueTitle(slug);
+}
+
+NSArray *ESPNMenuLeagueRows(void) {
+    static NSArray *out = nil;
+    if (out) return out;
+    NSMutableArray *rows = [NSMutableArray array];
+    for (NSDictionary *row in ESPNLeagueTable()) {
+        NSString *slug = [row objectForKey:@"slug"];
+        NSString *title = ESPNLeagueMenuTitle(slug);
+        if (![slug length] || ![title length]) continue;
+        [rows addObject:[NSDictionary dictionaryWithObjectsAndKeys:
+                         slug, @"slug", title, @"title", nil]];
+    }
+    out = [rows copy];
+    return out;
+}
+
 #pragma mark - favourites
 
 NSDictionary *ESPNFavourites(void) {

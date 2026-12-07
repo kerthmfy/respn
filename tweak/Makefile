@@ -28,7 +28,8 @@ RESPNPad_CFLAGS = -fobjc-arc -Wno-deprecated-declarations -Wno-unused-function -
 
 include $(THEOS_MAKE_PATH)/tweak.mk
 
-# Settings > RE-SPN: the acknowledgement page, nothing to set.
+# Settings > RE-SPN: the favourites, the two notices, the check interval, the
+# iPad's default board and a test notice.
 SUBPROJECTS += prefs
 include $(THEOS_MAKE_PATH)/aggregate.mk
 
