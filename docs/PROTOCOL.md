@@ -1022,8 +1022,8 @@ competitors carry (checked: 0 of 30 NBA ids missing across two boards).
 - **What the cached menu is**: `{contents: [{header, name, contents}, …]}`, the
   same menu one level down from a payload's `menu` key.
   - Section 0, no header: `Home` (`type: item`).
-  - Section 1, `Favorite Sports` (`name: mysports`): empty signed out; its rows
-    are personalization links.
+  - Section 1, `Favorite Sports` (`name: mysports`): the app's own
+    personalization, empty signed out, and removed by the tweak (see below).
   - Section 2, `Sports`: `MLB`, `NFL`, `NBA`, `NHL`, `PGA Tour Tour`
     (`sport=golf&groupId=1`), `NASCAR Cup Series` (`sport=auto&groupId=2`) and
     `More Sports` (`type: group`, which opens the Add Sport editor). A board
@@ -1032,10 +1032,18 @@ competitors carry (checked: 0 of 30 NBA ids missing across two boards).
   app draws it, with the same two builders a payload gets (the value is
   wrapped as `menu` for them and unwrapped after). A payload that *is* fetched
   is rewritten on the wire as well, so both paths agree.
+- **The Favorite Sports bar is removed.** Its rows are personalization links,
+  which the app only answers with the account it was signed in to, and there is
+  no sign-in any more, so the section draws as a bar with nothing under it
+  (`settings.mysports` carries only its Add Sport editor). Every section the
+  menu names `mysports`, or heads `Favorite Sports`, is dropped from the cache
+  and from a fetched payload; a menu with none is returned byte for byte.
+  Measured on the iPad on 2026-12-07: the cache went from three sections to
+  two (Home and Sports), with the Sports section's 14 rows intact.
 - **The rows the tweak adds** are `type: item` with the app's own link shape,
   inserted before `More Sports`: `WNBA`, `NCAAF`, `NCAAM`, `MLS`,
   `Premier League`, `LaLiga`, `Formula 1`. Measured on the iPad on 2026-12-07:
-  the section had 14 rows, and the Favorite Sports section drew `NBA`, `NHL`.
+  the section had 14 rows.
 - **The board the iPad opens on.** `feed.esi?sport=top` (the Home panel) is
   answered with `dashboard?sport=<default sport>`, and the drawer's row for
   that sport is taken once the drawer exists. Measured with the default set to

@@ -28,8 +28,8 @@ Not affiliated with ESPN.
 - **Articles** — a tapped headline opens a clean reader page, not ESPN's website.
 - **Standings** — drawn from ESPN's own standings data, on both apps.
 - **Favourite teams** — the teams you follow, saved on the phone. No ESPN
-  account and no sign-in. The drawer's Favorite Sports section lists the sports
-  they play in, and tapping one opens that sport's board.
+  account and no sign-in. The drawer's dead Favorite Sports bar is removed, and
+  every sport the app never listed gets a row of its own.
 - **Notices** — one when a favourite team's game starts, and one when a game it
   plays in ends.
 

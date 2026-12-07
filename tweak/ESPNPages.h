@@ -310,49 +310,43 @@ static NSArray *ESPNVideoSectionItems(NSData *clips, NSString *league) {
     return items;
 }
 
-// The drawer's Favorite Sports section is the app's own personalization: its
-// rows are personalization links, which the app only answers with the account it
-// was signed in to, so signed out the section is empty (measured 2026-12-07:
-// `settings.mysports` carries only its Add Sport editor). The sports the store
-// has a favourite team in fill it instead, in the app's own sport row shape, so
-// a tap opens that sport's board.
-static NSData *ESPNDrawerWithFavourites(NSData *main, NSArray *slugs) {
-    if (![main length] || ![slugs count]) return main;
+// The drawer's Favorite Sports section is the app's own personalization, and it
+// is dead: its rows are personalization links, which the app only answers with
+// the account it was signed in to, so signed out the section is a bar with
+// nothing under it (measured 2026-12-07: `settings.mysports` carries only its
+// Add Sport editor, and the account it asks for cannot be signed in to any
+// more). The section is removed from the drawer rather than left empty, and
+// every section the menu carries that is that one goes: it is the section
+// named `mysports`, or headed "Favorite Sports" when the app drew its own.
+static NSData *ESPNDrawerWithoutFavouriteSports(NSData *main) {
+    if (![main length]) return main;
     id root = [NSJSONSerialization JSONObjectWithData:main
                                             options:NSJSONReadingMutableContainers
                                               error:NULL];
     NSDictionary *menu = ESPNDictValue(root, @"menu");
     NSArray *sections = ESPNArrayValue(menu, @"contents");
-    NSDictionary *favourites = nil;
-    NSArray *sports = nil;
+    NSMutableArray *kept = [NSMutableArray arrayWithCapacity:[sections count]];
+    BOOL removed = NO;
     for (NSDictionary *section in sections) {
-        if (![section isKindOfClass:[NSDictionary class]]) continue;
-        // A section with no `name` is not the one: a message to nil answers
-        // NSOrderedSame, which made the Sports section the favourite one
-        // (measured on the Mac, 2026-12-07: its MLB row was the one replaced).
-        NSString *name = ESPNStringValue(section, @"name");
-        NSString *header = ESPNStringValue(section, @"header");
-        if ([name length] && [name caseInsensitiveCompare:@"mysports"] == NSOrderedSame)
-            favourites = section;
-        if ([header length] && [header caseInsensitiveCompare:@"Sports"] == NSOrderedSame)
-            sports = ESPNArrayValue(section, @"contents");
-    }
-    if (!favourites || ![sports count]) return main;
-
-    NSMutableArray *rows = [NSMutableArray array];
-    for (NSString *slug in slugs) {
-        if (![slug isKindOfClass:[NSString class]]) continue;
-        NSString *wanted = [NSString stringWithFormat:@"sport=%@", slug];
-        for (NSDictionary *row in sports) {
-            if (![row isKindOfClass:[NSDictionary class]]) continue;
-            NSString *uri = ESPNStringValue(ESPNDictValue(row, @"link"), @"uri");
-            if (![uri isEqualToString:wanted]) continue;
-            [rows addObject:[row mutableCopy]];
-            break;
+        BOOL favourite = NO;
+        if ([section isKindOfClass:[NSDictionary class]]) {
+            // A section with no `name` is not the one: a message to nil
+            // answers NSOrderedSame, which made the first section the
+            // favourite one (measured on the Mac, 2026-12-07: its MLB row was
+            // the one read as the favourite section).
+            NSString *name = ESPNStringValue(section, @"name");
+            NSString *header = ESPNStringValue(section, @"header");
+            favourite = ([name length] && [name caseInsensitiveCompare:@"mysports"] == NSOrderedSame) ||
+                        ([header length] && [header caseInsensitiveCompare:@"Favorite Sports"] == NSOrderedSame);
         }
+        if (!favourite) {
+            [kept addObject:section];
+            continue;
+        }
+        removed = YES;
     }
-    if (![rows count]) return main;
-    [(NSMutableDictionary *)favourites setObject:rows forKey:@"contents"];
+    if (!removed) return main;
+    [(NSMutableDictionary *)menu setObject:kept forKey:@"contents"];
     return [NSJSONSerialization dataWithJSONObject:root options:0 error:NULL];
 }
 
@@ -444,8 +438,9 @@ static NSData *ESPNDrawerWithSports(NSData *main, NSArray *leagues) {
 // iPad, 2026-12-07: the app made no request for `main` at all, and its cache
 // carried the seven sports rows), so a rewrite of the payload never reached
 // the drawer. The cached copy is rewritten in place, with the same two
-// builders a fresh payload gets, before the app draws it.
-static NSInteger ESPNDrawerInPreferences(NSArray *favourites, NSArray *leagues) {
+// builders a fresh payload gets, before the app draws it: the dead Favorite
+// Sports bar is removed, and the sports the app never listed are added.
+static NSInteger ESPNDrawerInPreferences(NSArray *leagues) {
     NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
     id menu = [defaults objectForKey:@"espnsc.bootstrap.menu"];
     if (![menu isKindOfClass:[NSDictionary class]]) return 0;
@@ -454,8 +449,8 @@ static NSInteger ESPNDrawerInPreferences(NSArray *favourites, NSArray *leagues) 
     NSDictionary *wrapped = [NSDictionary dictionaryWithObject:menu forKey:@"menu"];
     NSData *plain = [NSJSONSerialization dataWithJSONObject:wrapped options:0 error:NULL];
     if (![plain length]) return 1;
-    NSData *filled = ESPNDrawerWithFavourites(plain, favourites);
-    NSData *drawn = ESPNDrawerWithSports(filled, leagues);
+    NSData *kept = ESPNDrawerWithoutFavouriteSports(plain);
+    NSData *drawn = ESPNDrawerWithSports(kept, leagues);
     if (![drawn length] || [drawn isEqualToData:plain]) return 2;
     id root = [NSJSONSerialization JSONObjectWithData:drawn options:0 error:NULL];
     id out = ESPNDictValue(root, @"menu");

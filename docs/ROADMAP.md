@@ -129,13 +129,12 @@ Revived's page is, a `PSListController` with a header view and groups.
   `espnsc.bootstrap.menu` in `com.espn.ScoreCenterXL.plist` (measured on the
   iPad on 2026-12-07: no `main` request at all in the probe log, and the cached
   copy carried the drawer's seven rows). Rewriting the payload on the wire
-  therefore never reached the drawer, which is why the Favourite Sports rows
-  and the added sports rows were never drawn.
+  therefore never reached the drawer, which is why the added sports rows were
+  never drawn.
 - **The cached menu is rewritten at load**, before the app draws it, with the
   same two builders a payload gets (the cached value is wrapped as the
   payload's `menu` and unwrapped after them). Measured on the iPad on
-  2026-12-07: its Favorite Sports section drew the store's two leagues (NBA,
-  NHL), and its Sports section carried the app's own six rows plus NCAAF,
+  2026-12-07: its Sports section carried the app's own six rows plus NCAAF,
   NCAAM, WNBA, MLS, Premier League, LaLiga and Formula 1, with the app's "More
   Sports" row still last.
 - **The app's own rows** are `item` rows with a `sport=` link, and its last row
@@ -155,6 +154,15 @@ Revived's page is, a `PSListController` with a header view and groups.
   store carried `defaultSport = wnba` and its four favourites (two NBA, two
   NHL) written by the page, and the app read them at its next check (the log's
   `start` line said `favourites 4, start 1, final 1, every 300 s`).
+- **The Favorite Sports bar is gone.** Its rows were personalization links,
+  which the app only answers with the account it was signed in to, so signed
+  out it drew as a bar with nothing under it. The section is removed from the
+  cache at load (the one named `mysports`, or headed "Favorite Sports"), and a
+  menu with none is returned as it came. Measured on the iPad on 2026-12-07:
+  the cache went from three sections to two, and the WNBA pick still took row
+  8 (`picked WNBA s:8`) — the drawer itself was not reopened (no tap injector
+  on the iPad), so the bar was confirmed in the cache it draws from, not on
+  screen.
 
 ## Next steps
 
