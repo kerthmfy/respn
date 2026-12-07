@@ -43,6 +43,7 @@
 #import "ESPNRouter.h"   // host swap; checked by tests/router_test.m
 #import "ESPNPages.h"    // the pages both dylibs draw
 #import "ESPNNotifier.h" // the favourite teams' game starts and final scores
+#import "ESPNStore.h"    // the board the drawer's Home opens on
 
 static NSString *const kFixtureDir = @"/Library/RESPN/fixtures";
 static NSString *const kHandledKey = @"RESPNHandled";
@@ -681,8 +682,13 @@ static void ESPNStripAdBandSoon(void) {
     self.videosListMode = ESPNIsVideosListURL([request URL]);
     self.contentProbe = ESPNIsTopSlugURL([request URL]) || self.headlinesMode ||
                         self.videosListMode || self.standingsMode;
-    self.candidates = ESPNCandidatesForURLPreferring(
-        [request URL], self.contentProbe ? ESPNCachedTopLeague(ESPNTopRouteKey([request URL])) : nil);
+    // The Home row of the drawer asks for the myESPN panel, which a signed-out
+    // app has nothing to draw in, so the default sport's board is dialled there.
+    NSString *preferred = nil;
+    if (ESPNIsHomeFeedURL([request URL])) preferred = ESPNDefaultSport();
+    else if (self.contentProbe)
+        preferred = ESPNCachedTopLeague(ESPNTopRouteKey([request URL]));
+    self.candidates = ESPNCandidatesForURLPreferring([request URL], preferred);
     if ([self.candidates count] == 0) {
         [self dial:[request URL]];
         return;

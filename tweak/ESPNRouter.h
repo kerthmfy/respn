@@ -93,6 +93,19 @@ static NSString *ESPNQueryValue(NSURL *url, NSString *key) {
     return nil;
 }
 
+// The Home the drawer opens: its scfeed is empty for a signed-out app, so the
+// board the app opens on is dialled there instead.
+static BOOL ESPNIsHomeFeedURL(NSURL *url) {
+    if (!ESPNIsLegacyHost([[url host] lowercaseString])) return NO;
+    return ([[url path] rangeOfString:kFeedPath].location != NSNotFound);
+}
+
+static NSURL *ESPNHomeBoardURL(NSString *league) {
+    return [NSURL URLWithString:[NSString stringWithFormat:
+        @"http://%@/allsports/scorecenter/dashboard?sport=%@&lang=en&timeOffset=480",
+        kProxyHost, [league length] ? league : @"nba"]];
+}
+
 // The scoreboard is not the only place the dead `sport=top` slug appears: the
 // Headlines tab asks /v3/headlines/build?sport=top and is answered with the same
 // empty board. Both routes take a league, so both get the same walk.
@@ -377,12 +390,13 @@ static NSArray *ESPNCandidatesForURLPreferring(NSURL *url, NSString *preferredLe
     }
 
     if ([path isEqualToString:kFeedPath]) {
-        // Home / My Teams on the old ESI route: the endpoint the template
-        // redirects itself to.
-        [out addObject:[NSURL URLWithString:
-            [NSString stringWithFormat:@"http://%@%@%@", kFeedHost, kFeedRoute, suffix]]];
-        // The dashboard builder the template also includes. 503 today; kept as
-        // a second try so a future revival needs no rebuild.
+        // The Home the drawer opens is the app's myESPN panel, and signed out
+        // it draws nothing: its scfeed answers 200 with an empty dashboard
+        // (measured 2026-12-07, 230 B, no sections), and the app says "could
+        // not load scoreboard". The board the app opens on is drawn there
+        // instead, the store's default sport or the NBA -- the second try is
+        // still the dashboard builder, for a future revival.
+        [out addObject:ESPNHomeBoardURL(preferredLeague)];
         [out addObject:[NSURL URLWithString:
             [NSString stringWithFormat:@"http://%@/allsports/scorecenter/dashboard/build%@",
                                        kProxyHost, suffix]]];

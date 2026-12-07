@@ -16,7 +16,8 @@ Not affiliated with ESPN.
 
 - **Scores** — Home, the drawer and every sport's board, with team logos. The
   iPad opens on the NBA board (or the sport picked in Settings) instead of a
-  blank panel.
+  blank panel, and the drawer's Home row opens that board too, where signed out
+  the app's Home is a myESPN panel with nothing to draw.
 - **Headlines** — ESPN's live news, on both apps, including a Headlines panel
   that refreshes when pulled.
 - **Videos** — ESPN's live clips. A tapped clip plays full screen in the

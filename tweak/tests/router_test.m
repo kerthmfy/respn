@@ -78,13 +78,20 @@ int main(void) {
                 objectAtIndex:0] absoluteString] copy],
             @"http://www.espn.com/allsports/scorecenter/event/build?eventId=401873096");
 
-        // Home / My Teams: ESI route goes to the JSON endpoint, not www.
-        NSArray *feed = ESPNCandidatesForURL([NSURL URLWithString:
-            @"http://scores.espn.go.com/esi/scorecenter/feed.esi?sport=top&teams=6,17&games="]);
+        // Home / My Teams: the myESPN panel is empty for a signed-out app, so
+        // the default sport's board is dialled there instead, and the dashboard
+        // builder the template includes is still the second try.
+        NSURL *home = [NSURL URLWithString:
+            @"http://scores.espn.go.com/esi/scorecenter/feed.esi?sport=top&teams=6,17&games="];
+        expect(@"feed.esi is the Home row", ESPNIsHomeFeedURL(home) ? @"yes" : @"no", @"yes");
+        NSArray *feed = ESPNCandidatesForURLPreferring(home, @"mlb");
         expect(@"feed.esi primary", [[feed objectAtIndex:0] absoluteString],
-            @"http://sportscenter.api.espn.com/apis/v1/sportscenter/scfeed?sport=top&teams=6,17&games=");
+            @"http://www.espn.com/allsports/scorecenter/dashboard?sport=mlb&lang=en&timeOffset=480");
         expect(@"feed.esi fallback", [[feed objectAtIndex:1] absoluteString],
             @"http://www.espn.com/allsports/scorecenter/dashboard/build?sport=top&teams=6,17&games=");
+        expect(@"feed.esi with no sport opens the NBA",
+            [[[ESPNCandidatesForURLPreferring(home, nil) objectAtIndex:0] absoluteString] copy],
+            @"http://www.espn.com/allsports/scorecenter/dashboard?sport=nba&lang=en&timeOffset=480");
 
         // The dead DNS name, if any build still dials it.
         expect(@"w88 host",
