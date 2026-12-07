@@ -150,6 +150,40 @@ int main(void) {
     NSData *untouched = ESPNDashboardWithHeadlines(scores, news, clips, @"nba", YES);
     expect([untouched isEqualToData:scores], @"a scores section is left alone");
 
+    // The iPad's board is its payload's sections side by side, and STANDINGS is
+    // a `webview` section whose url is the board's own standings route. The
+    // app's payload carries it for most boards and leaves it out for others
+    // (measured 2026-12-07: NCAAF has none), so a board without one gets it.
+    NSDictionary *bare = [NSJSONSerialization JSONObjectWithData:
+        [@"{\"dashboard\":{\"header\":\"NCAAF FBS (D1-A)\",\"sections\":["
+         "{\"type\":\"events\",\"header\":\"Scores\"}]}}"
+         dataUsingEncoding:NSUTF8StringEncoding] options:0 error:NULL];
+    NSData *boardData = [NSJSONSerialization dataWithJSONObject:bare options:0 error:NULL];
+    NSData *withStandings = ESPNDashboardWithStandings(boardData, @"sport=ncf&groupId=80");
+    id root = [NSJSONSerialization JSONObjectWithData:withStandings options:0 error:NULL];
+    NSArray *lifted = ESPNArrayValue(ESPNDictValue(root, @"dashboard"), @"sections");
+    expect([lifted count] == 2, @"a board without a standings panel gets one");
+    if ([lifted count] == 2) {
+        NSDictionary *panel = [lifted objectAtIndex:1];
+        expect([[ESPNStringValue(panel, @"type") copy] isEqualToString:@"webview"],
+               @"it is the app's own kind of panel");
+        expect([[ESPNStringValue(panel, @"header") copy] isEqualToString:@"Standings"],
+               @"headed the app's own way");
+        expect([[ESPNStringValue(panel, @"url") copy]
+                   isEqualToString:@"http://scores.espn.com/allsports/scorecenter/"
+                                   "standings/build?sport=ncf&groupId=80"],
+               @"and asks the board's own standings");
+    }
+    NSData *already = ESPNDashboardWithStandings(
+        [@"{\"dashboard\":{\"sections\":[{\"type\":\"webview\","
+         "\"header\":\"Standings\",\"url\":\"x\"}]}}"
+         dataUsingEncoding:NSUTF8StringEncoding], @"sport=nba");
+    expect([already isEqualToData:
+            [@"{\"dashboard\":{\"sections\":[{\"type\":\"webview\","
+             "\"header\":\"Standings\",\"url\":\"x\"}]}}"
+             dataUsingEncoding:NSUTF8StringEncoding]],
+           @"a board that has one is left as it is");
+
     if (failures) {
         printf("\n%d checks failed\n", failures);
         return 1;

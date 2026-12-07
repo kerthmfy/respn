@@ -239,6 +239,23 @@ NASCAR's standings, the board nearest the sport's name.
   control the development channel can reach, so those two rest on the router
   tests (`ncf&groupId=80` → `football/college-football`).
 
+## Every board has a STANDINGS control, 1.11.4
+
+The iPad's board is its payload's sections side by side, and STANDINGS is a
+`webview` section, not a tab: `{header: "Standings", type: "webview", url:
+".../standings/build?<board>"}`. The app's own payload carries it for most
+boards and leaves it out for others -- measured 2026-12-07, NCAAF has no
+standings panel at all -- so `ESPNDashboardWithStandings` adds it where it is
+missing, with the board's own `sport=` and `groupId=`, and the panel's url is
+answered with that sport's own category.
+
+Measured on the iPad on 2026-12-07 with 1.11.4: the NCAAF board's Standings
+panel drew its own conference standings, East and West, with W/L/PCT/GB
+(`capture/screens/scorecenter-ipad-ncaaf-standings-2026-12-07.png`), and the
+NCAAM board's asked `basketball/mens-college-basketball/standings` (200,
+39 987 B). The development channel reaches the panel with `panel NAME`, which
+scrolls the strip the way a swipe does.
+
 ## Next steps
 
 1. Logo timeouts, 0.8.2. An image that fails is retried once on the other CDN
