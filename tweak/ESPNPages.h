@@ -380,6 +380,38 @@ static NSDictionary *ESPNDrawerSportIn(NSDictionary *node, NSString *name) {
     return nil;
 }
 
+// The iPad's board is its payload's sections side by side (SCORES, VIDEOS,
+// HEADLINES, STANDINGS), and the STANDINGS panel is a `webview` section whose
+// `url` is the board's own standings route. The app's own payload carries it
+// for most boards and leaves it out for others (measured 2026-12-07: F1, NCAAM,
+// NBA, the Premier League and MLB carry it, NCAAF does not), so a board without
+// one gets it: every board then has a standings panel, and its url is the
+// board's own, which the tweak answers with that sport's own category.
+static NSData *ESPNDashboardWithStandings(NSData *dashboard, NSString *board) {
+    if (![dashboard length] || ![board length]) return dashboard;
+    id root = [NSJSONSerialization JSONObjectWithData:dashboard
+                                            options:NSJSONReadingMutableContainers
+                                              error:NULL];
+    NSDictionary *carrier = ESPNDictValue(root, @"dashboard");
+    NSArray *sections = ESPNArrayValue(carrier, @"sections");
+    if (![sections isKindOfClass:[NSArray class]]) return dashboard;
+    for (NSDictionary *section in sections) {
+        if (![section isKindOfClass:[NSDictionary class]]) continue;
+        NSString *type = ESPNStringValue(section, @"type");
+        if ([type caseInsensitiveCompare:@"webview"] == NSOrderedSame) return dashboard;
+    }
+    NSMutableArray *drawn = [NSMutableArray arrayWithArray:sections];
+    [drawn addObject:[NSDictionary dictionaryWithObjectsAndKeys:
+                       @"Standings", @"header",
+                       @"webview", @"type",
+                       [NSString stringWithFormat:
+                        @"http://scores.espn.com/allsports/scorecenter/standings/build?%@",
+                        board], @"url",
+                       nil]];
+    [(NSMutableDictionary *)carrier setObject:drawn forKey:@"sections"];
+    return [NSJSONSerialization dataWithJSONObject:root options:0 error:NULL];
+}
+
 // The drawer's Sports section is the app's own list, and it lists only what the
 // app's own top level carries: MLB, NFL, NBA, NHL, PGA Tour and NASCAR, where
 // the WNBA, the college boards, MLS, the Premier League, LaLiga and Formula 1

@@ -425,6 +425,15 @@ static double PadPanelWidth(void) {
         NSData *body = dashboard;
         if ([news length] || [clips length])
             body = ESPNDashboardWithHeadlines(dashboard, news, clips, league, sectionOnly);
+        // The STANDINGS panel is the payload's own `webview` section, and a
+        // board whose payload leaves it out gets one here: the board's own
+        // `sport=` and `groupId=` are what its url asks.
+        NSString *sport = [ESPNQueryValue([[self request] URL], @"sport") lowercaseString];
+        NSString *group = ESPNQueryValue([[self request] URL], @"groupId");
+        NSString *board = [sport length] ? [NSString stringWithFormat:@"sport=%@", sport] : nil;
+        if ([group length] && [board length])
+            board = [board stringByAppendingFormat:@"&groupId=%@", group];
+        if ([board length]) body = ESPNDashboardWithStandings(body, board);
         dispatch_async(dispatch_get_main_queue(), ^{
             [self deliverBody:body headers:headers status:status asked:asked];
         });

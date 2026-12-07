@@ -32,6 +32,7 @@
 //   cells                  the visible table's cells: label, and checkmark
 //   cellrow T S R          select row R of section S in table T
 //   segment NAME           select the board's own tab, by its title
+//   panel NAME             scroll the board's strip to the panel headed NAME
 //   tap X Y              hit-test the window at a point (points, not pixels)
 //   back                 pop the top navigation controller
 //   shot                 render the window to Documents/espn-shot.png
@@ -682,6 +683,34 @@ static void RunCommand(NSString *line, NSMutableString *out) {
         Append(out, @"selecting %@ in %@", ip, NSStringFromClass([table class]));
         if ([d respondsToSelector:@selector(tableView:didSelectRowAtIndexPath:)])
             [d tableView:table didSelectRowAtIndexPath:ip];
+        return;
+    }
+    if ([cmd isEqualToString:@"panel"] && [parts count] >= 2) {
+        // The iPad's board is a strip of panels side by side, and a panel
+        // loads its page when the strip scrolls to it: the panel's own header
+        // label names it, and its enclosing scroll view takes the offset a
+        // swipe takes, with the delegate's own callbacks.
+        NSString *needle = [[line substringFromIndex:[@"panel " length]]
+                             stringByTrimmingCharactersInSet:
+                             [NSCharacterSet whitespaceAndNewlineCharacterSet]];
+        UIView *hit = FindByText(w, needle);
+        UIView *panel = hit;
+        while (panel && ![NSStringFromClass([panel class]) hasSuffix:@"Panel"])
+            panel = [panel superview];
+        if (!panel) { Append(out, @"no panel headed \"%@\"", needle); return; }
+        UIView *strip = [panel superview];
+        while (strip && ![strip isKindOfClass:[UIScrollView class]]) strip = [strip superview];
+        if (!strip) { Append(out, @"the panel is not in a strip"); return; }
+        UIScrollView *scroll = (UIScrollView *)strip;
+        CGPoint origin = [panel frame].origin;
+        [scroll setContentOffset:origin animated:NO];
+        id<UIScrollViewDelegate> delegate = [scroll delegate];
+        if ([delegate respondsToSelector:@selector(scrollViewDidScroll:)])
+            [delegate scrollViewDidScroll:scroll];
+        if ([delegate respondsToSelector:@selector(scrollViewDidEndDecelerating:)])
+            [delegate scrollViewDidEndDecelerating:scroll];
+        Append(out, @"panel \"%@\" at %.0f,%.0f in %@", needle, origin.x, origin.y,
+               NSStringFromClass([scroll class]));
         return;
     }
     if ([cmd isEqualToString:@"segment"] && [parts count] >= 2) {

@@ -164,3 +164,27 @@ category after the seven in season (`ESPNTopFallbackCategories`), so the tab
 finds a sport's news where the seven leave it empty; its first request is still
 the NFL's. The iPad's tab strip is not a `UITabBar` (the channel found none), so
 the tab was not switched on the device and this rests on the router tests.
+
+## 6. Every board a STANDINGS control (1.11.4)
+
+The iPad's board is its payload's sections side by side, and STANDINGS is not a
+tab but a `webview` section -- `{header: "Standings", type: "webview", url:
+".../standings/build?<board>"}`. The app's own payload carries it for most
+boards and leaves it out for others: measured 2026-12-07, F1, NCAAM, NBA, the
+Premier League and MLB carry it, **NCAAF does not**, so that board had no
+standings panel to open at all.
+
+`ESPNDashboardWithStandings` adds the section where it is missing, with the
+board's own `sport=` and `groupId=`, so every board has the control, and the
+tweak answers its url with that sport's own category (1.11.3).
+
+Measured on the iPad, 2026-12-07, with 1.11.4 over 1.11.3:
+
+| board | control | result |
+|---|---|---|
+| NCAAF | a Standings panel, scrolled to | drew `NCAAF FBS (D1-A)` standings, East and West, with W/L/PCT/GB (`capture/screens/scorecenter-ipad-ncaaf-standings-2026-12-07.png`) |
+| NCAAM | a Standings panel, scrolled to | asked `standings/build?sport=ncb&groupId=50` → `basketball/mens-college-basketball/standings` 200, 39 987 B |
+
+The panel is reached with the development channel's `panel NAME`, which scrolls
+the board's strip the way a swipe does (`setContentOffset:` plus the scroll
+view's delegate callbacks). A finger does the same swipe.
