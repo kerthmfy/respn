@@ -95,7 +95,7 @@
 
 - (UITableViewCell *)tableView:(UITableView *)table cellForRowAtIndexPath:(NSIndexPath *)index {
     UITableViewCell *cell = [super tableView:table cellForRowAtIndexPath:index];
-    NSString *value = [[self specifierAtIndexPath:index] propertyForKey:@"respnValue"];
+    NSString *value = [ESPNSpecifierAtRow(self, index) propertyForKey:@"respnValue"];
     BOOL chosen = ([value isKindOfClass:[NSString class]] &&
                    [value isEqualToString:[self chosen]]);
     [cell setAccessoryType:(chosen ? UITableViewCellAccessoryCheckmark
@@ -105,7 +105,7 @@
 
 - (void)tableView:(UITableView *)table didSelectRowAtIndexPath:(NSIndexPath *)index {
     [table deselectRowAtIndexPath:index animated:YES];
-    NSString *value = [[self specifierAtIndexPath:index] propertyForKey:@"respnValue"];
+    NSString *value = [ESPNSpecifierAtRow(self, index) propertyForKey:@"respnValue"];
     if (![value isKindOfClass:[NSString class]] || ![value length]) return;
     [self choose:value];
     [self reload];

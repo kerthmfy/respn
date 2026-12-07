@@ -49,5 +49,18 @@ typedef enum {
 - (PSSpecifier *)specifier;
 - (void)reload;
 - (void)reloadSpecifier:(PSSpecifier *)specifier;
-- (PSSpecifier *)specifierAtIndexPath:(NSIndexPath *)indexPath;
+- (PSSpecifier *)specifierAtIndex:(NSInteger)index;
 @end
+
+// iOS 6 answers specifierAtIndex: (and specifierForID:); specifierAtIndexPath:
+// arrived later, and asking for one threw NSInvalidArgumentException in
+// Settings, which died on the team list. Every page here is one group and then
+// its rows, and a group is a section's header and footer, not a row (measured
+// on the iPad on 2026-12-07: the checkmark sat one team below the favourite),
+// so a row's specifier is one past its row.
+static PSSpecifier *ESPNSpecifierAtRow(PSListController *controller, NSIndexPath *index) {
+    NSArray *list = [controller specifiers];
+    NSInteger i = (NSInteger)[index row] + 1;
+    if (i < 1 || i >= (NSInteger)[list count]) return nil;
+    return [list objectAtIndex:i];
+}
