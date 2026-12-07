@@ -1040,10 +1040,28 @@ competitors carry (checked: 0 of 30 NBA ids missing across two boards).
   and from a fetched payload; a menu with none is returned byte for byte.
   Measured on the iPad on 2026-12-07: the cache went from three sections to
   two (Home and Sports), with the Sports section's 14 rows intact.
-- **The rows the tweak adds** are `type: item` with the app's own link shape,
-  inserted before `More Sports`: `WNBA`, `NCAAF`, `NCAAM`, `MLS`,
-  `Premier League`, `LaLiga`, `Formula 1`. Measured on the iPad on 2026-12-07:
-  the section had 14 rows.
+- **The rows the tweak lifts** are the app's own rows for the sports it keeps
+  inside its `More Sports` group, moved into the section and only renamed.
+  Measured on the iPad on 2026-12-07 — that row is the one a tap and a cell
+  read, and the rows 1.11.1 built itself were not:
+  - `link` is `{deleteUri: "", type: "internal", defaultFormat: "",
+    linkId: "<sport>-<group>", format: "dashboard", uri: "sport=<…>"}`, where
+    `format` is what the drawer dispatches a tap by, and the row 1.11.1 built
+    had `format: "item"` — so it neither opened nor drew as a sport.
+  - `uid` and `context: "sport"` come with it, and only the name changes
+    (the app calls its Premier League row `English PL`, its LaLiga row
+    `Spanish LALIGA`): `WNBA` (`uid` 59), `NCAAF` (`sport=ncf&groupId=80`,
+    `uid` 23:80), `NCAAM` (`sport=ncb&groupId=50`, `uid` 41:50), `MLS`
+    (`sport=soccer&groupId=770`), `Premier League`
+    (`sport=soccer&groupId=700`), `LaLiga` (`sport=soccer&groupId=740`) and
+    `Formula 1` (`sport=auto&groupId=6`, `uid` 2000:6). Measured on the iPad:
+    the section's rows were MLB, NFL, NBA, NHL, PGA Tour, NASCAR Cup Series,
+    then those seven, then `More Sports` — the same shape as the app's own, so
+    they draw as its own rows do
+    (`capture/screens/scorecenter-ipad-drawer-1.11.1-2026-12-07.png`).
+  - A sport the app's own tree does not carry is not invented, and a row
+    1.11.1 built (`link.format` is `item`) is dropped from the cache on the
+    way, so a device that ran it converges on the same menu.
 - **The board the iPad opens on.** `feed.esi?sport=top` (the Home panel) is
   answered with `dashboard?sport=<default sport>`, and the drawer's row for
   that sport is taken once the drawer exists. Measured with the default set to

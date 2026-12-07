@@ -29,7 +29,8 @@ Not affiliated with ESPN.
 - **Standings** — drawn from ESPN's own standings data, on both apps.
 - **Favourite teams** — the teams you follow, saved on the phone. No ESPN
   account and no sign-in. The drawer's dead Favorite Sports bar is removed, and
-  every sport the app never listed gets a row of its own.
+  the row the app keeps for a sport inside "More Sports" is lifted into the
+  drawer, so every sport looks and opens as the app's own rows do.
 - **Notices** — one when a favourite team's game starts, and one when a game it
   plays in ends.
 

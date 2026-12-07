@@ -35,9 +35,10 @@ extern NSString *ESPNLeagueSportPath(NSString *slug);
 extern BOOL ESPNLeaguePicksTeams(NSString *slug);
 
 // The name the drawer carries a row for, and the rows every league gets: the
-// app's own six are MLB, NFL, NBA, NHL, PGA and NASCAR, and the rest are added
-// to the drawer by the tweak (see ESPNDrawerWithSports). Each row is
-// {slug, title}: the slug the board is asked by, and the name shown.
+// app's own six are MLB, NFL, NBA, NHL, PGA and NASCAR, and the rest are
+// lifted into the drawer from the app's own "More Sports" group (see
+// ESPNDrawerWithSports). Each row is {title, hoist}: the name the section
+// shows, and the name the app's own row carries inside that group.
 extern NSString *ESPNLeagueMenuTitle(NSString *slug);
 extern NSArray *ESPNMenuLeagueRows(void);
 
