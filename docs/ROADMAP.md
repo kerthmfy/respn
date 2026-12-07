@@ -296,6 +296,17 @@ are stripped in the payload instead (`ESPNDashboardWithHeadlines`): only the
 tweak's own `gamecast` link is kept. A picked date is passed through with its
 `date=`, and answers 200 with that date's games.
 
+## The phone opens on the chosen sport, 1.11.7
+
+Settings' **Default sport** only reached the iPad: the launch pick lived in the
+iPad dylib, and the phone's own `%ctor` did nothing with it. The phone has the
+same drawer and the same menu table (2 sections, 1 and 14 rows), so the same pick
+runs there now -- show the drawer, select the row through the table's own
+delegate, hide it. Measured on the iPhone on 2026-12-07: default NBA ->
+`picked NBA 2 14`, `dashboard?sport=nba` 200 with live games; default WNBA ->
+`picked WNBA 8 14`, `dashboard?sport=wnba` 200. With no sport chosen nothing is
+picked and the app's own Home stays.
+
 ## Next steps
 
 1. Logo timeouts, 0.8.2. An image that fails is retried once on the other CDN
