@@ -433,7 +433,10 @@ static double PadPanelWidth(void) {
         NSString *board = [sport length] ? [NSString stringWithFormat:@"sport=%@", sport] : nil;
         if ([group length] && [board length])
             board = [board stringByAppendingFormat:@"&groupId=%@", group];
-        if ([board length]) body = ESPNDashboardWithStandings(body, board);
+        // Only a board whose sport ESPN has a category for: a board with none
+        // (boxing) would get a panel that could never fill.
+        if ([board length] && ESPNCategoryForBoard(sport, group))
+            body = ESPNDashboardWithStandings(body, board);
         dispatch_async(dispatch_get_main_queue(), ^{
             [self deliverBody:body headers:headers status:status asked:asked];
         });

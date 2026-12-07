@@ -256,6 +256,22 @@ NCAAM board's asked `basketball/mens-college-basketball/standings` (200,
 39 987 B). The development channel reaches the panel with `panel NAME`, which
 scrolls the strip the way a swipe does.
 
+## The whole drawer, category by category, 1.11.5
+
+Every board was resolved and each category asked for its news and its standings
+on the device on 2026-12-07: 519 boards, 248 categories, 244 with live news and
+161 with a standings table. The rest are cups, promotion play-offs and
+individual sports that have no table on ESPN -- golf, MMA, lacrosse, tennis, the
+charity shields -- where the tweak's own page says so.
+
+Two misroutes were found and fixed in it: softball is
+`baseball/college-softball`, not `softball/womens-college-softball` (which
+answers 400), and boxing has no sport path on ESPN at all, so its board keeps
+the app's own route and gets no Standings panel. Measured after the fix: the
+boxing board asks nothing for standings, the softball board keeps its own
+`Rankings` panel, and the NCAAF board's still answers
+`football/college-football/standings` (200, 14 459 B).
+
 ## Next steps
 
 1. Logo timeouts, 0.8.2. An image that fails is retried once on the other CDN
