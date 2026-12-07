@@ -222,3 +222,25 @@ NCAAF board's Standings panel still asks
 
 College baseball's standings answer 403 on `site.api.espn.com` and 200 on
 `site.web.api.espn.com` (400 863 B); the tweak tries both, so the panel fills.
+
+## 8. The iPhone, 1.11.5 (ScoreCenter 3.2, iOS 6.1.3)
+
+Installed over 1.11.4 and driven with the development channel on
+2026-12-07. The iPhone's drawer is a sliding menu too, and its board has a
+`UITabBar` of 3-4 tabs, so a board's tabs are pressed with `tab N` -- the same
+`tabBar:didSelectItem:` call a finger makes:
+
+- **Drawer**: the cache is the same 2 sections and 14 rows, every one the app's
+  own shape (`format: dashboard`, a `linkId`, a `uid`, `context: sport`).
+- **WNBA board**: opens, and its STANDINGS tab asked
+  `v3/standings/build?sport=wnba` -> `basketball/wnba/standings` 200, drawn as
+  the East and West conferences with W/L/PCT/GB
+  (`capture/screens/scorecenter-wnba-standings-2026-12-07.png`).
+- **NCAAF board**: its HEADLINES tab asked `v3/headlines/build?sport=ncf&
+  groupId=80` -> `football/college-football/news` 200 (7 960 B). Its third tab
+  is `RANKINGS`, the app's own CFP ranking page (its `rankings/build` route is
+  not the standings one), and it draws 200 -- the app's own design for a college
+  board on the phone.
+- **Videos**: the top tab asked `v3/videos/build?sport=top` ->
+  `content.core.api.espn.com/v1/video/clips?limit=12` 200 (7 722 B).
+- **Cold launch**: draws THE LEAD with live games, not an empty board.

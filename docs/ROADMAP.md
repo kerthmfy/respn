@@ -272,6 +272,16 @@ boxing board asks nothing for standings, the softball board keeps its own
 `Rankings` panel, and the NCAAF board's still answers
 `football/college-football/standings` (200, 14 459 B).
 
+## The iPhone, checked, 1.11.5
+
+The phone was verified on 2026-12-07 with 1.11.5 over 1.11.4: its drawer is the
+same 14 rows in the app's shape, the WNBA board's STANDINGS tab draws the
+conference table, the NCAAF board's HEADLINES tab is
+`football/college-football/news` (200, 7 960 B), its RANKINGS tab is the app's
+own CFP page, the Videos tab is the live clip list, and a cold launch draws
+THE LEAD with live games. The phone's board tabs are a `UITabBar`, so `tab N`
+reaches them -- the iPad's are panels in a strip and need `panel NAME`.
+
 ## Next steps
 
 1. Logo timeouts, 0.8.2. An image that fails is retried once on the other CDN
