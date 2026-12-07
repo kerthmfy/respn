@@ -140,7 +140,7 @@ static const double kRESPNTeamsFresh = 600.0;
 
 - (UITableViewCell *)tableView:(UITableView *)table cellForRowAtIndexPath:(NSIndexPath *)index {
     UITableViewCell *cell = [super tableView:table cellForRowAtIndexPath:index];
-    PSSpecifier *row = [self specifierAtIndexPath:index];
+    PSSpecifier *row = ESPNSpecifierAtRow(self, index);
     NSString *teamId = [self teamOfRow:row];
     NSString *league = [self league];
     BOOL followed = ([teamId length] && [league length] &&
@@ -152,7 +152,7 @@ static const double kRESPNTeamsFresh = 600.0;
 
 - (void)tableView:(UITableView *)table didSelectRowAtIndexPath:(NSIndexPath *)index {
     [table deselectRowAtIndexPath:index animated:YES];
-    PSSpecifier *row = [self specifierAtIndexPath:index];
+    PSSpecifier *row = ESPNSpecifierAtRow(self, index);
     NSString *teamId = [self teamOfRow:row];
     NSString *league = [self league];
     if (![teamId length] || ![league length]) return;
