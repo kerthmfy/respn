@@ -1071,3 +1071,33 @@ competitors carry (checked: 0 of 30 NBA ids missing across two boards).
 - **A row the drawer lacks is not the NBA's.** Before 1.11.1 the pick fell
   back to the NBA's row, so a default sport the drawer did not list always
   opened the NBA board. Now that sport is simply left alone.
+
+## The category of a board (1.11.3)
+
+A board's SCORES panel is its own payload, so it needed nothing. Its STANDINGS
+panel is not: the app asks `standings/build?sport=<sport>&groupId=<group>`, and
+that is the app's dead route, answered `403` or, worse, with the board nearest
+the sport's name -- F1's standing panel was NASCAR's.
+
+- **The app's `groupId` is ESPN's league id.** Measured on the iPad on
+  2026-12-07 against `sports.core.api.espn.com`: `soccer/leagues/eng.1` is 700,
+  `esp.1` 740, `usa.1` 770, `football/college-football` 23, `racing/f1` 2030.
+  Its own aces carry their own ids (`sport=auto&groupId=2` NASCAR, `sport=auto&
+  groupId=6` F1), which are not ESPN's, and its college boards carry
+  conference ids inside their league (84 for NCAAF, 40 for NCAAM, 40 for NCAAW).
+- **The category is generated from ESPN's own list** (`tweak/ESPNCategories.h`):
+  `sport=<sport>` and `&groupId=<group>` in, `sport path/league slug` out. 333
+  leagues for 520 boards; a board ESPN no longer lists -- a league that folded
+  or a country's lower division -- keeps its sport's own league, so every board
+  has a category and none is invented.
+- **Headlines and Standings use it.** `ESPNCategoryInURL` reads the request's
+  own `sport` and `groupId`, and `ESPNHeadlinesNewsURL` and
+  `ESPNStandingsAPIURL` take a category as it stands (`soccer/eng.1`) or a league
+  slug (`nba`). Measured on the iPad on 2026-12-07: the F1 board asked
+  `sports/racing/f1/standings` (200, 3 884 B) and not NASCAR's, the Premier
+  League's asked `sports/soccer/eng.1/standings` (200), LaLiga's
+  `sports/soccer/esp.1/standings` (200), and a game's own `ncb/gamecast?…`
+  maps to the college board for its box score.
+- **A board's Headlines and Videos panels are its payload**, which already
+  carries them (the videos are `vid=` items, played by the tweak's clip route
+  for every sport), so they are not rebuilt.

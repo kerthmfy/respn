@@ -136,3 +136,31 @@ suites and package. Not verified on the device: a finger's tap on a lifted row
 (the selection path was), the Settings page's own taps, a live final score, a
 scheduled start arriving after a force-quit, the notice bar's 6 s screenshot,
 and the iPhone's drawer rows. None of those is claimed above as passed.
+
+## 5. A board's own category (1.11.3)
+
+Measured on the iPad, 2026-12-07, with 1.11.3 over 1.11.2:
+
+| board opened | the app asked | answered |
+|---|---|---|
+| Formula 1 | `dashboard?sport=auto&groupId=6`, `standings/build?sport=auto&groupId=6` | `sports/racing/f1/standings` 200, 3 884 B (was NASCAR's) |
+| Premier League | `standings/build?sport=soccer&groupId=700` | `sports/soccer/eng.1/standings` 200 (was 403) |
+| LaLiga | `standings/build?sport=soccer&groupId=740` | `sports/soccer/esp.1/standings` 200 (was 403) |
+| WNBA, NBA, MLB, NFL, NHL | their own `sport=<slug>` | unchanged, 200 |
+
+The college boards' STANDINGS tab (`NCAAF`, `NCAAM`) was not pressed: the
+board's tabs are not a `UISegmentedControl` (the channel found none) and the
+press found no control around the label, so those two rest on the router tests,
+which pin `ncf&groupId=80` → `football/college-football` and
+`ncb&groupId=50` → `basketball/mens-college-basketball`.
+
+The category table itself is generated from ESPN's own league list (333 leagues)
+and covers every one of the drawer's 567 boards; 249 of them match ESPN's id
+directly, the rest by the league's own name, and a league ESPN dropped keeps
+its sport's own.
+
+The Headlines and Standings tabs' own `sport=top` walk now tries every board's
+category after the seven in season (`ESPNTopFallbackCategories`), so the tab
+finds a sport's news where the seven leave it empty; its first request is still
+the NFL's. The iPad's tab strip is not a `UITabBar` (the channel found none), so
+the tab was not switched on the device and this rests on the router tests.

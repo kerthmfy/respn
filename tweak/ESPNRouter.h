@@ -8,6 +8,7 @@
 // piece of state (the league that won last time), so `tests/router_test.m` can
 // check it without a device.
 
+#import "ESPNCategories.h"
 #import <Foundation/Foundation.h>
 
 static NSString *const kProxyHost = @"www.espn.com";
@@ -75,6 +76,24 @@ static NSArray *ESPNTopFallbackLeagues(void) {
                    nil];
     }
     return leagues;
+}
+
+// What the Headlines and Standings tabs walk when their own `sport=top` is dead:
+// the seven in season first, then every board's own category, so a tab the seven
+// leave empty still finds a sport's news. A league slug and a category are both
+// taken by ESPNHeadlinesNewsURL and ESPNStandingsAPIURL.
+static NSArray *ESPNTopFallbackCategories(void) {
+    static NSArray *categories = nil;
+    if (categories) return categories;
+    NSMutableArray *out = [NSMutableArray arrayWithArray:ESPNTopFallbackLeagues()];
+    NSDictionary *table = ESPNCategoryTable();
+    for (NSString *key in table) {
+        NSString *category = [table objectForKey:key];
+        if ([out containsObject:category]) continue;
+        [out addObject:category];
+    }
+    categories = [out copy];
+    return categories;
 }
 
 // ?sport=nfl&lang=en -> the value for one key. NSURLComponents is iOS 7+, and
@@ -173,7 +192,10 @@ static NSURL *ESPNAlternateSiteHostURL(NSURL *url) {
 }
 
 static NSURL *ESPNHeadlinesNewsURL(NSString *league) {
-    NSString *sportPath = ESPNSportPathForLeague(league);
+    // A category ("soccer/eng.1", "football/college-football") is used as it
+    // stands, and a league slug ("nba") is mapped.
+    NSString *sportPath = ([league rangeOfString:@"/"].location != NSNotFound)
+        ? league : ESPNSportPathForLeague(league);
     if ([sportPath length] == 0) return nil;
     // Measured on 2026-12-07: site.api.espn.com answers this route with
     // "Access Denied", 403 and 441 B, for every user agent, on the Mac and on
@@ -251,7 +273,8 @@ static BOOL ESPNIsStandingsURL(NSURL *url) {
 // The site API answers 403 on some Akamai edges under its first name, so both
 // names are candidates, the second only when the first is a miss.
 static NSURL *ESPNStandingsAPIURL(NSString *league, BOOL alternateHost) {
-    NSString *sportPath = ESPNSportPathForLeague(league);
+    NSString *sportPath = ([league rangeOfString:@"/"].location != NSNotFound)
+        ? league : ESPNSportPathForLeague(league);
     if ([sportPath length] == 0) return nil;
     return [NSURL URLWithString:[NSString stringWithFormat:
         @"http://%@/apis/v2/sports/%@/standings",
@@ -318,6 +341,19 @@ static NSString *ESPNLeagueInURL(NSURL *url) {
     return [rest length] ? rest : nil;
 }
 
+// The category the request is for: the board's own `sport=` and `groupId=`
+// (`sport=soccer&groupId=700` -> "soccer/eng.1"), or the tab's league slug
+// (`sport=nba` -> "basketball/nba"). A board whose sport has no category falls
+// back to the sport's path, and a slug to the league map.
+static NSString *ESPNCategoryInURL(NSURL *url) {
+    NSString *sport = [ESPNQueryValue(url, @"sport") lowercaseString];
+    if (![sport length]) return nil;
+    NSString *group = ESPNQueryValue(url, @"groupId");
+    NSString *category = ESPNCategoryForBoard(sport, group);
+    if ([category length]) return category;
+    return ESPNSportPathForLeague(sport);
+}
+
 // A cached league is only trusted for kESPNTopLeagueTTL. Kept as a plain
 // function of two timestamps so the rule can be tested without waiting.
 static BOOL ESPNTopCacheValid(double cachedAt, double now, double ttl) {
@@ -352,7 +388,7 @@ static NSArray *ESPNCandidatesForURLPreferring(NSURL *url, NSString *preferredLe
     // same league. `sport=top` has no news route of its own, so it walks the
     // leagues exactly like the scoreboard does.
     if (ESPNIsHeadlinesURL(url)) {
-        NSString *league = ESPNLeagueInURL(url);
+        NSString *league = ESPNCategoryInURL(url);
         BOOL isTop = ([league length] == 0 ||
                       [[league lowercaseString] isEqualToString:@"top"]);
         if (!isTop) {
@@ -365,7 +401,7 @@ static NSArray *ESPNCandidatesForURLPreferring(NSURL *url, NSString *preferredLe
                            ESPNHeadlinesNewsURL(preferredLeague) != nil);
         NSMutableArray *order = [NSMutableArray array];
         if (haveCached) [order addObject:preferredLeague];
-        for (NSString *candidate in ESPNTopFallbackLeagues()) {
+        for (NSString *candidate in ESPNTopFallbackCategories()) {
             if (haveCached && [candidate isEqualToString:preferredLeague]) continue;
             [order addObject:candidate];
         }
@@ -377,10 +413,10 @@ static NSArray *ESPNCandidatesForURLPreferring(NSURL *url, NSString *preferredLe
     }
 
     if (ESPNIsStandingsURL(url)) {
-        NSString *league = ESPNLeagueInURL(url);
+        NSString *league = ESPNCategoryInURL(url);
         BOOL isTop = ([league length] == 0 ||
                        [[league lowercaseString] isEqualToString:@"top"]);
-        NSArray *order = (isTop ? ESPNTopFallbackLeagues()
+        NSArray *order = (isTop ? ESPNTopFallbackCategories()
                                 : [NSArray arrayWithObject:league]);
         for (NSString *candidate in order) {
             NSURL *api = ESPNStandingsAPIURL(candidate, NO);
@@ -524,6 +560,18 @@ static NSString *ESPNSportPathForLeague(NSString *league) {
                @"racing/nascar-premier",              @"nascar",
                @"racing/nascar-premier",              @"racing",
                @"racing/f1",                          @"f1",
+               // The sport values a game's own URL carries, without a group:
+               // a gamecast of a college or a soccer board is
+               // `ncb/gamecast?gameId=…`, `ncf/gamecast?…`, `soccer/gamecast?…`.
+               @"football/college-football",           @"ncf",
+               @"basketball/mens-college-basketball",  @"ncb",
+               @"basketball/womens-college-basketball", @"ncw",
+               @"soccer/eng.1",                        @"soccer",
+               @"tennis/atp",                          @"tennis",
+               @"mma/ufc",                             @"mma",
+               @"boxing/boxing-nation",                @"boxing",
+               @"football/nfl",                        @"nfldraft",
+               @"basketball/nba",                      @"nbadraft",
                nil];
     }
     return [map objectForKey:league];

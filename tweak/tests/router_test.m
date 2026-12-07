@@ -185,17 +185,23 @@ int main(void) {
             [[hlCandidates objectAtIndex:0] absoluteString],
             @"http://site.web.api.espn.com/apis/site/v2/sports/football/nfl/news"
              "?region=us&lang=en&contentorigin=espn&limit=12");
-        expect(@"headlines warm walk keeps the rest behind it",
-            [[hlCandidates lastObject] absoluteString],
+        // The walk keeps every board's own category behind the league it
+        // starts at, so a sport the seven leave empty still finds its news.
+        NSString *premierNews =
             @"http://site.web.api.espn.com/apis/site/v2/sports/soccer/eng.1/news"
-             "?region=us&lang=en&contentorigin=espn&limit=12");
+             "?region=us&lang=en&contentorigin=espn&limit=12";
+        BOOL kept = NO;
+        for (NSURL *candidate in hlCandidates)
+            if ([[candidate absoluteString] isEqualToString:premierNews]) kept = YES;
+        expect(@"headlines warm walk keeps the rest behind it",
+            kept ? @"yes" : @"no", @"yes");
 
         NSArray *hlCold = ESPNCandidatesForURL(hlTop);
         expect(@"headlines cold starts at the first league, not the dead slug",
             [[hlCold objectAtIndex:0] absoluteString],
             @"http://site.web.api.espn.com/apis/site/v2/sports/football/nfl/news"
              "?region=us&lang=en&contentorigin=espn&limit=12");
-        if ([hlCold count] == [ESPNTopFallbackLeagues() count])
+        if ([hlCold count] == [ESPNTopFallbackCategories() count])
             printf("ok   headlines cold walk has every league\n");
         else { printf("FAIL headlines cold walk has %lu candidates\n",
                      (unsigned long)[hlCold count]); failures++; }
@@ -245,7 +251,7 @@ int main(void) {
             [[hlNews objectAtIndex:0] absoluteString],
             @"http://site.web.api.espn.com/apis/site/v2/sports/football/nfl/news"
              "?region=us&lang=en&contentorigin=espn&limit=12");
-        if ([hlNews count] == [ESPNTopFallbackLeagues() count])
+        if ([hlNews count] == [ESPNTopFallbackCategories() count])
             printf("ok   headlines top has one news URL per league\n");
         else { printf("FAIL headlines top has %lu candidates\n",
                      (unsigned long)[hlNews count]); failures++; }
@@ -338,6 +344,40 @@ int main(void) {
             ESPNGamecastModeForURL([NSURL URLWithString:
                 @"http://m.espn.com/nba/gamecast?gameId=401909452&appsrc=sc"]) == ESPNGamecastRecap
                 ? @"recap" : @"other", @"recap");
+
+        // Every board answers its own category: the app's group is ESPN's league
+        // id, so a college board or a soccer board is not the one nearest it.
+        expect(@"F1 is not NASCAR's standings",
+            [[ESPNCandidatesForURL([NSURL URLWithString:
+                @"http://scores.espn.com/allsports/scorecenter/standings/build"
+                "?sport=auto&groupId=6&lang=en"]) objectAtIndex:0] absoluteString],
+            @"http://site.api.espn.com/apis/v2/sports/racing/f1/standings");
+        expect(@"NASCAR keeps its own",
+            [[ESPNCandidatesForURL([NSURL URLWithString:
+                @"http://scores.espn.com/allsports/scorecenter/standings/build"
+                "?sport=auto&groupId=2&lang=en"]) objectAtIndex:0] absoluteString],
+            @"http://site.api.espn.com/apis/v2/sports/racing/nascar-premier/standings");
+        expect(@"the Premier League's own",
+            [[ESPNCandidatesForURL([NSURL URLWithString:
+                @"http://scores.espn.com/allsports/scorecenter/standings/build"
+                "?sport=soccer&groupId=700&lang=en"]) objectAtIndex:0] absoluteString],
+            @"http://site.api.espn.com/apis/v2/sports/soccer/eng.1/standings");
+        expect(@"a college board is college football's",
+            [[ESPNCandidatesForURL([NSURL URLWithString:
+                @"http://scores.espn.com/allsports/scorecenter/standings/build"
+                "?sport=ncf&groupId=80&lang=en"]) objectAtIndex:0] absoluteString],
+            @"http://site.api.espn.com/apis/v2/sports/football/college-football/standings");
+        expect(@"a league ESPN dropped keeps its sport's own",
+            [[ESPNCandidatesForURL([NSURL URLWithString:
+                @"http://scores.espn.com/allsports/scorecenter/standings/build"
+                "?sport=soccer&groupId=3905&lang=en"]) objectAtIndex:0] absoluteString],
+            @"http://site.api.espn.com/apis/v2/sports/soccer/eng.1/standings");
+        expect(@"a board's headlines are its own",
+            [[ESPNCandidatesForURL([NSURL URLWithString:
+                @"http://scores.espn.com/allsports/scorecenter/headlines/build"
+                "?sport=ncb&groupId=50&lang=en"]) objectAtIndex:0] absoluteString],
+            @"http://site.web.api.espn.com/apis/site/v2/sports/basketball/"
+             "mens-college-basketball/news?region=us&lang=en&contentorigin=espn&limit=12");
 
         // A gamecast page is not a video or a story, so it keeps its own route.
         NSURL *gamecastURL = [NSURL URLWithString:
