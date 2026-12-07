@@ -8,6 +8,7 @@
 
 #import <UIKit/UIKit.h>
 #import <objc/runtime.h>   // class_addMethod, for the delegate's delivery
+#import "ESPNBanner.h"   // the bar a notice is drawn as
 #import "ESPNNotifier.h"
 #import "ESPNStore.h"
 #import "ESPNNotify.h"
@@ -73,48 +74,6 @@ static void ESPNNoticeLog(NSString *what, NSString *detail, NSInteger status) {
     if (!file) return;
     fwrite([data bytes], 1, [data length], file);
     fclose(file);
-}
-
-#pragma mark - the banner
-
-// iOS hands a local notification to the delegate instead of drawing it while the
-// app is on screen, so it is drawn here: a dark bar over the app, where the
-// user is already looking, gone by itself.
-static void ESPNShowNotice(NSString *text) {
-    if (![text length]) return;
-    if (sBanner) { [sBanner setHidden:YES]; sBanner = nil; }
-
-    // Its own window, not a view in the app's: the app lays its own views out
-    // again on every tab change, and a bar put among them would be moved.
-    UIWindow *window = [[UIWindow alloc] initWithFrame:[[UIScreen mainScreen] bounds]];
-    window.windowLevel = UIWindowLevelAlert;
-    window.backgroundColor = [UIColor clearColor];
-    window.userInteractionEnabled = NO;   // the bar is read, never tapped
-
-    CGFloat width = CGRectGetWidth([window bounds]);
-    // Below the status bar, not over it: the clock and the battery are there to
-    // be read too, and the bar would cover them at y 8.
-    UIView *bar = [[UIView alloc] initWithFrame:CGRectMake(10, 22, width - 20, 50)];
-    bar.autoresizingMask = UIViewAutoresizingFlexibleWidth;
-    bar.backgroundColor = [UIColor colorWithWhite:0.10 alpha:0.94];
-
-    UILabel *label = [[UILabel alloc] initWithFrame:CGRectMake(12, 4, width - 44, 42)];
-    label.autoresizingMask = UIViewAutoresizingFlexibleWidth;
-    label.backgroundColor = [UIColor clearColor];
-    label.textColor = [UIColor whiteColor];
-    label.font = [UIFont boldSystemFontOfSize:15];
-    label.numberOfLines = 2;
-    label.text = text;
-    [bar addSubview:label];
-    [window addSubview:bar];
-    [window setHidden:NO];
-    sBanner = window;
-
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(6.0 * NSEC_PER_SEC)),
-                   dispatch_get_main_queue(), ^{
-        [window setHidden:YES];
-        if (sBanner == window) sBanner = nil;
-    });
 }
 
 #pragma mark - the device's own queue
