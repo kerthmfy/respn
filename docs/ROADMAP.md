@@ -178,6 +178,45 @@ Revived's page is, a `PSListController` with a header view and groups.
   row does not respond to one either, so a row's own tap was not seen on the
   device.
 
+## The rows are the app's own, 1.11.2
+
+Reported on the iPad, 2026-12-07: the seven rows added by 1.11.1 neither opened
+nor looked like the app's own. Both were one mistake: the row was *built* here
+instead of taken from the app.
+
+- **The row is a link and an identity, not a name.** The app's own rows carry
+  `link.format` `dashboard` (the route a tap dispatches), a `linkId`, a `uid` and
+  `context: sport`; the rows built in 1.11.1 carried `format: item` and none of
+  the rest, so a tap dispatched nothing and the cell was not a sport's.
+- **The sports were never missing.** The app keeps every one of them one tap
+  deeper, in its own `More Sports` group: the WNBA (`sport=wnba`, `uid` 59), the
+  college boards (`sport=ncf&groupId=80`, `sport=ncb&groupId=50`), MLS
+  (`sport=soccer&groupId=770`), the Premier League (`sport=soccer&groupId=700`,
+  named `English PL` there), LaLiga (`sport=soccer&groupId=740`) and Formula 1
+  (`sport=auto&groupId=6`). The row is lifted out of that group as it stands and
+  only renamed, so it looks and opens as the app's own rows do.
+- **Nothing is invented.** A sport the app's own tree does not carry is left out,
+  and the two meta rows 1.11.1 built (`format: item`) are dropped from the
+  cache on the way, so a device that ran it converges on the same menu.
+- **Measured on the iPad, 2026-12-07**: the cache went from 21 rows (14 and the
+  seven 1.11.1 built) back to 14, each with the app's own link; selecting each
+  row asked its own board (`dashboard?sport=mlb`, `…=nfl`, `…=nba`, `…=nhl`,
+  `sport=golf&groupId=1` → `503`, `sport=auto&groupId=2`, `sport=ncf&groupId=80`,
+  `sport=ncb&groupId=50`, `sport=wnba`, `sport=soccer&groupId=770`,
+  `…=700`, `…=740`, `sport=auto&groupId=6`), and each board drew its own league
+  (`NCAAF FBS (D1-A)`, `NCAAM Division I`, `WNBA`, `English PL`, `MLS`,
+  `Spanish LALIGA`, `Formula 1`). `More Sports` opened its own submenu. Two cold
+  restarts kept the 14 rows, and the app's four favourites, `defaultSport`,
+  switches and interval survived the upgrade from 1.11.1.
+- **The notifier was seen on the device in this build**: `start` read the store's
+  `favourites 4, start 1, final 1, every 300 s`, four starts were `queued` for the
+  favourite teams' next games, 41 were `withdrawn` when a game moved, and a test
+  notice was `posted` and `shown`.
+- **What was not seen on the device** is listed in `docs/VERIFICATION.md`: a
+  finger's tap on a lifted row (the app's own selection call was used), the
+  Settings page's own taps, a live final score, a queued start arriving after a
+  force-quit, the notice bar's 6 s screenshot, and the iPhone's drawer rows.
+
 ## Next steps
 
 1. Logo timeouts, 0.8.2. An image that fails is retried once on the other CDN
@@ -189,7 +228,14 @@ Revived's page is, a `PSListController` with a header view and groups.
    live, but it has not fired end to end.
 2. Synthesizer for `v3/events`. Only if ESPN drops `www.espn.com/allsports`
    altogether. Until then the host swap is enough.
-3. A Settings-side write on the device, once a tap injector works on the iPad:
-   one tap on a team is all it needs, and the app's next check would say
-   whether it arrived.
+3. A Settings-side write, once a tap injector works on the iPad or the phone.
+   The page's own write was measured on the iPad in 1.11.0, so what is left is
+   driving it by a finger: no tap injector reaches the Settings app on either
+   device, and `prefs:root=` does not navigate on iOS 6.
+4. A live final score and a queued start arriving after a force-quit, when a
+   favourite's game is under way in a session of its own: both paths are the
+   notifier's own and are in `tests/notify_test.m`, but the boards in this
+   session were all final already.
+5. The iPhone's drawer rows, once its drawer table can be reached while closed:
+   the seven rows are the same dictionaries the iPad selects.
 
