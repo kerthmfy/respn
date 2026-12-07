@@ -282,6 +282,20 @@ own CFP page, the Videos tab is the live clip list, and a cold launch draws
 THE LEAD with live games. The phone's board tabs are a `UITabBar`, so `tab N`
 reaches them -- the iPad's are panels in a strip and need `panel NAME`.
 
+## The launch pick and the dead buttons, 1.11.6
+
+The drawer's table has two sections on this app (Home, then the sports), not
+three, and the launch pick looked in section 2: it never found a row, so it tried
+twenty times and opened the drawer on every try. It searches the last section now,
+and hides the drawer outright (`hideMenu`) instead of toggling it. The log says
+`picked NBA 14` once and the board asks `dashboard?sport=nba`. **The drawer is
+still left as a ~90-pt strip on the iPad**, not fully closed: open.
+
+The iPad has no `ESPNSCMacroButtonsView` in its binary, so a game's dead buttons
+are stripped in the payload instead (`ESPNDashboardWithHeadlines`): only the
+tweak's own `gamecast` link is kept. A picked date is passed through with its
+`date=`, and answers 200 with that date's games.
+
 ## Next steps
 
 1. Logo timeouts, 0.8.2. An image that fails is retried once on the other CDN

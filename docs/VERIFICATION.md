@@ -244,3 +244,26 @@ Installed over 1.11.4 and driven with the development channel on
 - **Videos**: the top tab asked `v3/videos/build?sport=top` ->
   `content.core.api.espn.com/v1/video/clips?limit=12` 200 (7 722 B).
 - **Cold launch**: draws THE LEAD with live games, not an empty board.
+
+## 9. The launch pick, the dead buttons and a date (1.11.6)
+
+Measured on the iPad on 2026-12-07:
+
+- **The default sport is taken now.** The drawer's table has two sections (its
+  Home row, then the sports list), not three, and the pick looked for the list in
+  section 2: it never found a row, so the launch tried again twenty times and
+  opened the drawer on every try -- which is why the drawer kept coming back.
+  It searches the last section now, and the app's own `hideMenu` is used instead
+  of a toggle (a pick the app closes itself was opened again). The log:
+  `picked NBA 14` once, then the board asked `dashboard?sport=nba` (200).
+  **Still not settled**: the drawer is left as a ~90-pt strip on the iPad rather
+  than fully closed, so that part is open.
+- **The dead buttons are stripped from the payload**, `ESPNDashboardWithHeadlines`,
+  because ScoreCenterXL has no button-bar class to hook
+  (`ESPNSCMacroButtonsView` is not in its binary at all -- checked on the device).
+  A game's `buttons` now keep only the tweak's own `gamecast` link: tickets,
+  PickCenter and a watch video are dropped for both apps, and the dashboard test
+  pins it (four buttons in, only Recap kept).
+- **A date is kept.** Picking a date asks the board with `date=20261204`, which
+  is passed through and answers 200 (8 829 B, that date's games). The request is
+  not rewritten, so the date survives the board's own route.

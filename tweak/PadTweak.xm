@@ -691,6 +691,8 @@ static void PadFitBoardSoon(void) {
 // the drawer's table only exists once the app is up.
 @interface ETRSlidingMenuViewController : UIViewController
 - (void)toggleMenu;
+- (void)showMenu;
+- (void)hideMenu;
 @property (nonatomic, assign, readonly, getter=isMenuShowing) BOOL menuShowing;
 @end
 
@@ -711,18 +713,27 @@ static BOOL PadPickSportInDrawer(void) {
                 goto next;
             if (![delegate respondsToSelector:@selector(tableView:didSelectRowAtIndexPath:)])
                 goto next;
-            if ([table numberOfSections] <= 2 || [table numberOfRowsInSection:2] == 0)
-                goto next;
-            // Section 2 is the sports list (the app's own six, then every sport
-            // it had no row for), and the board it opens on is the one Settings
-            // picked -- the NBA when nothing was picked. The row is found by its
-            // name, and its place is only a fallback.
+            if ([table numberOfSections] < 2) goto next;
+            // The sports list is the last section (the app's own six, then every
+            // sport it had no row for), and the board it opens on is the one
+            // Settings picked -- the NBA when nothing was picked. The row is
+            // found by its name, and its place is only a fallback.
+            //
+            // The section is not 2: the drawer's table carries its Home row and
+            // its sports in two sections, both on the iPad and on the phone
+            // (measured 2026-12-07: sections 0 and 1, rows 1 and 14), and the
+            // pick looked in a section that is not there, so it never took a
+            // row and the launch tried again and again, opening the drawer
+            // every time. That is why the drawer kept coming back.
             NSString *wanted = ESPNLeagueMenuTitle(ESPNDefaultSport());
             if (![wanted length]) wanted = @"NBA";
+            NSInteger section = (NSInteger)[table numberOfSections] - 1;
+            NSInteger rows = (NSInteger)[table numberOfRowsInSection:section];
+            if (rows == 0) goto next;
             NSInteger row = -1;
             NSMutableArray *names = [NSMutableArray array];
-            for (NSInteger i = 0; i < (NSInteger)[table numberOfRowsInSection:2]; i++) {
-                NSIndexPath *index = [NSIndexPath indexPathForRow:i inSection:2];
+            for (NSInteger i = 0; i < rows; i++) {
+                NSIndexPath *index = [NSIndexPath indexPathForRow:i inSection:section];
                 // The table only has a cell for a row that is on screen, and the
                 // sports list runs past the drawer: the data source is asked
                 // for the rows below it (measured 2026-12-07: the WNBA row was
@@ -749,15 +760,17 @@ static BOOL PadPickSportInDrawer(void) {
             // the board stays.
             if (row < 0) {
                 PadLog(@"no row", wanted, nil, (NSInteger)[table numberOfSections],
-                       (long long)[table numberOfRowsInSection:2], 0);
+                       (long long)rows, 0);
                 PadLog(@"drawer", [names componentsJoinedByString:@" | "], nil,
-                       (NSInteger)[table numberOfRowsInSection:2], 0, 0);
+                       (NSInteger)rows, 0, 0);
+                // The list is there and the sport's row is not: nothing more
+                // to wait for, so the launch stops picking (and stops opening
+                // the drawer) instead of trying again.
                 return YES;
             }
             [delegate tableView:table
-                didSelectRowAtIndexPath:[NSIndexPath indexPathForRow:row inSection:2]];
-            PadLog(@"picked", wanted, nil, (NSInteger)row,
-                   (long long)[table numberOfRowsInSection:2], 0);
+                didSelectRowAtIndexPath:[NSIndexPath indexPathForRow:row inSection:section]];
+            PadLog(@"picked", wanted, nil, (NSInteger)row, (long long)rows, 0);
             return YES;
         }
     next:
@@ -781,7 +794,10 @@ static void PadOpenOnABoardAttempt(int attempt) {
             return;
         }
         ETRSlidingMenuViewController *menu = (ETRSlidingMenuViewController *)root;
-        if (![menu isMenuShowing]) [menu toggleMenu];
+        // The drawer is shown and hidden outright, not toggled: a pick the app
+        // makes itself closes it, and a toggle after that opened it again --
+        // the drawer was left half open on every launch (measured 2026-12-07).
+        if (![menu isMenuShowing]) [menu showMenu];
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.8 * NSEC_PER_SEC)),
                        dispatch_get_main_queue(), ^{
             if (!PadPickSportInDrawer()) {
@@ -791,9 +807,8 @@ static void PadOpenOnABoardAttempt(int attempt) {
             dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.8 * NSEC_PER_SEC)),
                            dispatch_get_main_queue(), ^{
                 id menu = [[[UIApplication sharedApplication] keyWindow] rootViewController];
-                if ([menu isKindOfClass:NSClassFromString(@"ETRSlidingMenuViewController")] &&
-                    [(ETRSlidingMenuViewController *)menu isMenuShowing])
-                    [(ETRSlidingMenuViewController *)menu toggleMenu];
+                if ([menu isKindOfClass:NSClassFromString(@"ETRSlidingMenuViewController")])
+                    [(ETRSlidingMenuViewController *)menu hideMenu];
             });
         });
     });
