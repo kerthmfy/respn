@@ -42,6 +42,7 @@
 #import <UIKit/UIKit.h>
 #import "ESPNRouter.h"   // host swap; checked by tests/router_test.m
 #import "ESPNPages.h"    // the pages both dylibs draw
+#import "ESPNNotifier.h" // the favourite teams' game starts and final scores
 
 static NSString *const kFixtureDir = @"/Library/RESPN/fixtures";
 static NSString *const kHandledKey = @"RESPNHandled";
@@ -1038,5 +1039,9 @@ didReceiveAuthenticationChallenge:(NSURLAuthenticationChallenge *)challenge {
 %ctor {
     @autoreleasepool {
         [NSURLProtocol registerClass:[RESPNProtocol class]];
+        // The favourite teams' alerts, on the device's own notification queue.
+        // Nothing here polls until the store has a favourite team and one of the
+        // two switches is on.
+        [ESPNNotifier startWithHandledKey:kHandledKey];
     }
 }

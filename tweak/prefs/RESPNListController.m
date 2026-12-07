@@ -1,41 +1,144 @@
-// Settings > RE-SPN. There is nothing to configure: the page thanks the user,
-// shows the mark, and says what this tweak is and is not.
+// Settings > RE-SPN: the favourite teams, the two alerts, how often ESPN is
+// asked, the board the iPad opens on, and the acknowledgement. The mark, the
+// version and the credit stay where they were, in the first section's header.
+//
+// Everything here reads and writes the shared store (ESPNStore.h), the same one
+// the two dylibs read: a switch thrown here applies at their next check.
 
 #import <UIKit/UIKit.h>
-
-// The private Preferences.framework, declared by hand: the vendored headers use
-// syntax this SDK's compiler setup rejects. Only what this page uses.
-@interface PSSpecifier : NSObject
-+ (id)emptyGroupSpecifier;
-- (void)setProperty:(id)value forKey:(NSString *)key;
-@end
-
-@interface PSListController : UIViewController <UITableViewDelegate, UITableViewDataSource> {
-    NSMutableArray *_specifiers;
-}
-- (UIView *)tableView:(UITableView *)tableView viewForHeaderInSection:(NSInteger)section;
-- (CGFloat)tableView:(UITableView *)tableView heightForHeaderInSection:(NSInteger)section;
-@end
+#import <Foundation/Foundation.h>
+#import "RESPNPreferences.h"
+#import "ESPNStore.h"
 
 @interface RESPNListController : PSListController
 @end
+
+// Kept by hand, not looked up by id: the footer of the favourites group carries
+// the count, and it is rewritten when the page comes back from the team list.
+static PSSpecifier *sFavouritesGroup = nil;
 
 @implementation RESPNListController
 
 - (NSArray *)specifiers {
     if (!_specifiers) {
-        PSSpecifier *group = [PSSpecifier emptyGroupSpecifier];
-        [group setProperty:@"Thank you for using RE-SPN! Hope you enjoyed it.\n\n"
-                            "The ESPN ScoreCenter app and its data belong to ESPN. "
-                            "This tweak is not affiliated with ESPN."
+        NSMutableArray *list = [NSMutableArray array];
+
+        PSSpecifier *favourites = [PSSpecifier emptyGroupSpecifier];
+        [favourites setProperty:[self favouritesFooter] forKey:@"footerText"];
+        sFavouritesGroup = favourites;
+        [list addObject:favourites];
+        [list addObject:[PSSpecifier preferenceSpecifierNamed:@"Favourite Teams"
+                                                      target:self set:NULL get:NULL
+                                                      detail:NSClassFromString(@"RESPNLeaguesController")
+                                                        cell:RESPNLinkCell edit:NULL]];
+
+        PSSpecifier *alerts = [PSSpecifier emptyGroupSpecifier];
+        [alerts setProperty:@"Game starts are handed to iOS, so they arrive even after "
+                            "ScoreCenter is closed. Final scores are found while the app "
+                            "is open. Both arrive as the device's own notifications.\n\n"
+                            "The test notice is posted five seconds from now; leave "
+                            "Settings to see it."
                      forKey:@"footerText"];
-        [group setProperty:@1 forKey:@"footerAlignment"];   // centred
-        _specifiers = [@[ group ] mutableCopy];
+        [list addObject:alerts];
+        [list addObject:[PSSpecifier preferenceSpecifierNamed:@"Game start"
+                                                      target:self
+                                                         set:@selector(setStartAlerts:specifier:)
+                                                         get:@selector(startAlerts:)
+                                                      detail:NULL cell:RESPNSwitchCell edit:NULL]];
+        [list addObject:[PSSpecifier preferenceSpecifierNamed:@"Final score"
+                                                      target:self
+                                                         set:@selector(setFinalAlerts:specifier:)
+                                                         get:@selector(finalAlerts:)
+                                                      detail:NULL cell:RESPNSwitchCell edit:NULL]];
+
+        PSSpecifier *interval = [PSSpecifier preferenceSpecifierNamed:@"Check every"
+                                                              target:self set:NULL get:NULL
+                                                              detail:NSClassFromString(@"RESPNPickController")
+                                                                cell:RESPNLinkCell edit:NULL];
+        [interval setProperty:@"checkInterval" forKey:@"respnKey"];
+        [list addObject:interval];
+
+        PSSpecifier *test = [PSSpecifier preferenceSpecifierNamed:@"Send a test notice"
+                                                          target:self set:NULL get:NULL
+                                                          detail:NULL
+                                                            cell:RESPNButtonCell edit:NULL];
+        [test setProperty:@"sendTestNotice" forKey:@"buttonAction"];
+        [list addObject:test];
+
+        PSSpecifier *board = [PSSpecifier emptyGroupSpecifier];
+        [board setProperty:@"The iPad opens on this board. Its drawer lists MLB, NFL, "
+                           "NBA, NHL, PGA and NASCAR; a sport it does not list opens the "
+                           "NBA board. The iPhone's Home lists every sport."
+                    forKey:@"footerText"];
+        [list addObject:board];
+        PSSpecifier *sport = [PSSpecifier preferenceSpecifierNamed:@"Default sport"
+                                                           target:self set:NULL get:NULL
+                                                           detail:NSClassFromString(@"RESPNPickController")
+                                                             cell:RESPNLinkCell edit:NULL];
+        [sport setProperty:@"defaultSport" forKey:@"respnKey"];
+        [list addObject:sport];
+
+        PSSpecifier *about = [PSSpecifier emptyGroupSpecifier];
+        [about setProperty:@"Thank you for using RE-SPN! Hope you enjoyed it.\n\n"
+                           "The ESPN ScoreCenter app and its data belong to ESPN. "
+                           "This tweak is not affiliated with ESPN."
+                    forKey:@"footerText"];
+        [about setProperty:@1 forKey:@"footerAlignment"];   // centred
+        [list addObject:about];
+
+        _specifiers = list;
     }
     return _specifiers;
 }
 
-// The mark and the thank-you note sit in the first section's header.
+- (NSString *)favouritesFooter {
+    NSInteger count = ESPNFavouriteCount();
+    if (count == 0)
+        return @"No favourite teams yet. Favourites are saved on this device; "
+                "no ESPN account is needed.";
+    return [NSString stringWithFormat:@"%ld favourite team%@, saved on this device. "
+            "No ESPN account is needed.",
+            (long)count, (count == 1) ? @"" : @"s"];
+}
+
+// The count changes while the team list is on screen, so the footer is rewritten
+// each time this page is shown again.
+- (void)viewWillAppear:(BOOL)animated {
+    [super viewWillAppear:animated];
+    if (!sFavouritesGroup) return;
+    [sFavouritesGroup setProperty:[self favouritesFooter] forKey:@"footerText"];
+    [self reload];
+}
+
+- (id)startAlerts:(PSSpecifier *)specifier {
+    return [NSNumber numberWithBool:ESPNStartAlertsEnabled()];
+}
+
+- (void)setStartAlerts:(id)value specifier:(PSSpecifier *)specifier {
+    ESPNSetStartAlertsEnabled([value boolValue]);
+}
+
+- (id)finalAlerts:(PSSpecifier *)specifier {
+    return [NSNumber numberWithBool:ESPNFinalAlertsEnabled()];
+}
+
+- (void)setFinalAlerts:(id)value specifier:(PSSpecifier *)specifier {
+    ESPNSetFinalAlertsEnabled([value boolValue]);
+}
+
+// A notice of this page's own, through the same API the app's alerts use. It is
+// posted from here, so it arrives whether or not either app is open.
+- (void)sendTestNotice {
+    UILocalNotification *note = [[UILocalNotification alloc] init];
+    note.alertBody = @"RE-SPN test notice: a game start reads like this.";
+    note.soundName = UILocalNotificationDefaultSoundName;
+    note.fireDate = [NSDate dateWithTimeIntervalSinceNow:5.0];
+    note.timeZone = [NSTimeZone defaultTimeZone];
+    [[UIApplication sharedApplication] scheduleLocalNotification:note];
+}
+
+#pragma mark - the mark and the credit
+
 - (UIView *)headerView {
     CGFloat width = self.view.bounds.size.width;
     UIView *header = [[UIView alloc] initWithFrame:CGRectMake(0, 0, width, 240)];

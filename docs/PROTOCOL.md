@@ -920,3 +920,92 @@ itself, so neither the URL protocol nor a `%hook` on `UIWebView`'s `loadRequest:
 replaced it (the page still drew ESPN's own SIGN IN). Replacing it needs the class
 the app uses to create that web view, which is the next thing to find; nothing for
 it is shipped.
+
+## Favourite teams and the alerts (1.11.0)
+
+### The store
+
+One plist, `dev.kerthmfy.respn.plist`, holds the favourite teams, the two
+switches, the check interval and the iPad's board. **It is not a shared
+preferences domain.** Measured on the iPad on 2026-12-07:
+
+| written to | the app read |
+|---|---|
+| `/var/mobile/Library/Preferences/dev.kerthmfy.respn.plist` | unset (`favourites 0`) |
+| `/var/mobile/Applications/<uuid>/Library/Preferences/…` | `favourites 1, every 30 s` |
+
+CFPreferences inside the sandboxed app lands in the app's own container, where
+the Settings bundle is not sandboxed and can read and write it too. So both
+places are written and the newest copy is read: whichever of the two a process
+can reach, the other one sees what it wrote. The app's own preferences file
+(`com.espn.ScoreCenterXL.plist`, 584 087 B) is never touched.
+
+Keys:
+
+| key | value |
+|---|---|
+| `favorites` | dictionary, `"<league>:<team id>"` → `{league, id, abbr, name, at}` |
+| `startAlerts`, `finalAlerts` | `true`/`false`, both `true` when unset |
+| `checkInterval` | seconds, 60 when unset, refused outside 15…3600 |
+| `defaultSport` | a league slug, `nba` when unset or unknown |
+| `seen` | `"<kind>:<event id>"` → the date it was announced, pruned after 7 days |
+| `scheduledStarts` | event id → the ISO date its start was queued for |
+| `teamsCache` | league slug → `{at, teams}`, what Settings opens with |
+
+### The three routes
+
+All plain http on `site.web.api.espn.com`, measured 2026-12-07:
+
+| route | answer |
+|---|---|
+| `…/sports/basketball/nba/teams?limit=1000` | 200, 134 851 B, 30 teams |
+| `…/sports/basketball/mens-college-basketball/teams?limit=1000` | 200, 1 484 842 B, 365 teams |
+| `…/sports/football/college-football/teams?limit=1000` | 200, 1 313 510 B, 763 teams |
+| `…/sports/basketball/nba/teams/10` | 200, 20 373 B, the team and its `nextEvent` |
+| `…/sports/basketball/nba/scoreboard` | 200, 158 677 B, 7 events |
+
+- **`limit` matters.** Without it the college lists page at 50 of their teams
+  (NCAAM answered 50 where `limit=1000` answered 365).
+- **Racing lists no teams.** `racing/nascar-premier/teams` answers 302 with a
+  302 B body, so NASCAR and Formula 1 are not offered as favourites: drivers
+  are ranked, not teams.
+- **A single day, not a range.** `scoreboard?dates=20261207-20261214` answers
+  400; `dates=20261207` answers 200 (82 452 B) and `dates=20261208` 200
+  (43 064 B). The alerts read the default board, which is the current day.
+
+### Shapes the alerts read
+
+`teams?limit=1000` → `sports[0].leagues[0].teams[]`, each `team` with `id`,
+`abbreviation`, `displayName`. The ids are the same ids the scoreboard's
+competitors carry (checked: 0 of 30 NBA ids missing across two boards).
+
+`teams/<id>` → `team.nextEvent[0]` with `id`, `date` (`2026-12-11T03:30Z`) and
+`shortName` (`HOU @ LAC`).
+
+`scoreboard` → `events[]` with `id`, `date`, `status.type.state` (`pre`, `in`,
+`post`, `completed`), and `competitions[0].competitors[]` with `homeAway`,
+`score` and `team.id`/`team.abbreviation`.
+
+### When a notice is posted
+
+- **A game start** is queued with the device at the game's own time:
+  `UILocalNotification.fireDate` = `team.nextEvent[0].date`, so it arrives with
+  the app closed. A queued start is remembered by event, so it is queued once;
+  one whose date moved is withdrawn and queued at the new time, and one whose
+  game is no longer the team's next is withdrawn. With `startAlerts` off, every
+  queued start is withdrawn.
+- **A final score** is posted with `presentLocalNotificationNow:` when a
+  favourite's game is `post`. It is found only while the app runs: iOS 6 gives an
+  app no background execution, so no final is promised after a force-quit.
+- **Once each**, by `"final:<event id>"` in `seen`. Measured: two later checks
+  30 s apart posted nothing.
+- **While the app is on screen**, iOS hands the notice to the app delegate and
+  draws nothing. The delegate's `application:didReceiveLocalNotification:` is
+  taken over on its class (`class_addMethod`, then `method_setImplementation`)
+  and the notice is drawn as a bar under the status bar, 50 pt tall, gone after
+  6 s, in a `UIWindow` at `UIWindowLevelAlert` that takes no touches.
+- **The rate** is `checkInterval` for the board (60 s by default) and ten
+  minutes for the next-game pass, which is one request per favourite team; a
+  pass whose requests failed is tried again in two minutes. Measured on the
+  iPad: the first check after a cold start can time out (`status 0`, 20 s), and
+  the next one answered 200.

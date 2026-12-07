@@ -1,8 +1,40 @@
 Package: dev.kerthmfy.respn
 Name: RE-SPN
-Version: 1.10.4
+Version: 1.11.0
 Architecture: iphoneos-arm
-Description: RE-SPN. Brings the ESPN ScoreCenter app back to life on iOS 6. ScoreCenter 3.2 asks scores.espn.com, which no longer answers; this tweak rewrites that host to www.espn.com, where ESPN still serves the same JSON, and hands the app the upstream body untouched. Covers the launch bootstrap, the menu and the per-sport scoreboards (NFL, NCAA football, NBA, NCAA basketball, MLB, NHL, Premier League, MLS, LaLiga). The game screen's STATS page is rebuilt from ESPN's own game JSON, and its dead buttons (tickets, PickCenter, watch, game alerts) are dropped, leaving only what can be revived. The dead sport=top slug is walked for both the scoreboard and the Headlines tab. The Videos tab lists ESPN's live clips again, and a tapped clip plays in the device's own full-screen player, its page showing one play button, the video's own; a tapped story is rebuilt from ESPN's own article HTML. The auto board the iPad opens has no path of its own, so its standings and headlines come from ESPN's NASCAR Cup Series data. On the iPad the board opens on the NBA by itself, even after the app is fully closed, is fitted to its window, and its Videos and Headlines panels refresh from the live clips and news (the split view's panels take a third of the screen each, and the board runs to the bottom instead of leaving the dead ad slot's band), its standings panel draws a page built from ESPN's standings JSON instead of the raw JSON, its headlines are the live ones, not the board payload's July 2015 items, its video posters come from the live CDN instead of the dead one, the held 2015 Cold Hard Facts cell is dropped, the dead Sign In button is made to stay hidden and the myESPN panel's sign-in with it, and a tapped headline or clip opens a reader page of this tweak's, not ESPN's website. Needs the ESPN ScoreCenter app, version 3.2. Ships RE-SPN for the iPhone app and RE-SPNPad for the iPad app. Not affiliated with ESPN.
+Description: RE-SPN. Brings the ESPN ScoreCenter app back to life on iOS 6.
+ ScoreCenter 3.2 asks scores.espn.com, which no longer answers; this tweak
+ rewrites that host to www.espn.com, where ESPN still serves the same JSON, and
+ hands the app the upstream body untouched. Covers the launch bootstrap, the menu
+ and the per-sport scoreboards (NFL, NCAA football, NBA, NCAA basketball, MLB,
+ NHL, Premier League, MLS, LaLiga). The game screen's STATS page is rebuilt from
+ ESPN's own game JSON, and its dead buttons (tickets, PickCenter, watch, game
+ alerts) are dropped, leaving only what can be revived. The dead sport=top slug
+ is walked for both the scoreboard and the Headlines tab. The Videos tab lists
+ ESPN's live clips again, and a tapped clip plays in the device's own full-screen
+ player, its page showing one play button, the video's own; a tapped story is
+ rebuilt from ESPN's own article HTML. The auto board the iPad opens has no path
+ of its own, so its standings and headlines come from ESPN's NASCAR Cup Series
+ data. On the iPad the board opens on the NBA by itself, even after the app is
+ fully closed, is fitted to its window, and its Videos and Headlines panels
+ refresh from the live clips and news (the split view's panels take a third of
+ the screen each, and the board runs to the bottom instead of leaving the dead ad
+ slot's band), its standings panel draws a page built from ESPN's standings JSON
+ instead of the raw JSON, its headlines are the live ones, not the board
+ payload's July 2015 items, its video posters come from the live CDN instead of
+ the dead one, the held 2015 Cold Hard Facts cell is dropped, the dead Sign In
+ button is made to stay hidden and the myESPN panel's sign-in with it, and a
+ tapped headline or clip opens a reader page of this tweak's, not ESPN's website.
+ New in 1.11.0: favourite teams and notices. Teams are picked in Settings
+ (RE-SPN), saved on the device with no ESPN account, and matched to the boards
+ by ESPN's own team ids; NASCAR and Formula 1 are ranked by driver and are not
+ offered. A game start is queued with iOS ahead of time, so it arrives with
+ ScoreCenter closed, and a final score is posted by a check while the app runs --
+ not after a force-quit, which iOS 6 does not allow. A notice that arrives while
+ the app is on screen is drawn as a bar under the status bar. The Settings page
+ also carries the two switches, the check interval, a test notice and the board
+ the iPad opens on. Needs the ESPN ScoreCenter app, version 3.2. Ships RE-SPN for
+ the iPhone app and RE-SPNPad for the iPad app. Not affiliated with ESPN.
 Maintainer: kerthmfy
 Author: kerthmfy
 Section: Tweaks

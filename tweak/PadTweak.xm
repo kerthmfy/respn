@@ -17,6 +17,8 @@
 #import <MediaPlayer/MediaPlayer.h>
 #import "ESPNRouter.h"
 #import "ESPNPages.h"    // the standings page this web view draws
+#import "ESPNStore.h"    // the board Settings picked, and the favourite teams
+#import "ESPNNotifier.h" // the favourite teams' game starts and final scores
 
 static NSString *const kPadHandledKey = @"RESPNPadHandled";
 
@@ -688,22 +690,26 @@ static BOOL PadPickSportInDrawer(void) {
                 goto next;
             if ([table numberOfSections] <= 2 || [table numberOfRowsInSection:2] == 0)
                 goto next;
-            // Section 2 is the sports list, and the NBA is the default board
-            // (MLB, NFL, NBA, NHL, PGA, NASCAR in the app's own list). The row
-            // is found by its name, and its place is only a fallback.
+            // Section 2 is the sports list (MLB, NFL, NBA, NHL, PGA and NASCAR
+            // in the app's own list), and the board it opens on is the one
+            // Settings picked -- the NBA when nothing was picked. The row is
+            // found by its name, and its place is only a fallback: a sport the
+            // drawer does not list opens the NBA board.
+            NSString *wanted = ESPNLeagueDrawerTitle(ESPNDefaultSport());
+            if (![wanted length]) wanted = @"NBA";
             NSInteger row = 2;
             for (NSInteger i = 0; i < (NSInteger)[table numberOfRowsInSection:2]; i++) {
                 UITableViewCell *cell =
                     [table cellForRowAtIndexPath:[NSIndexPath indexPathForRow:i inSection:2]];
                 NSString *text = [[cell textLabel] text];
                 if (![text length]) continue;
-                if ([text caseInsensitiveCompare:@"NBA"] != NSOrderedSame) continue;
+                if ([text caseInsensitiveCompare:wanted] != NSOrderedSame) continue;
                 row = i;
                 break;
             }
             [delegate tableView:table
                 didSelectRowAtIndexPath:[NSIndexPath indexPathForRow:row inSection:2]];
-            PadLog(@"picked", @"the NBA board", nil, (NSInteger)row, 0, 0);
+            PadLog(@"picked", wanted, nil, (NSInteger)row, 0, 0);
             return YES;
         }
     next:
@@ -750,6 +756,10 @@ static void PadOpenOnABoard(void) { PadOpenOnABoardAttempt(0); }
 %ctor {
     @autoreleasepool {
         [NSURLProtocol registerClass:[RESPNPadProtocol class]];
+        // The favourite teams' alerts, beside the iPhone's own: this dylib's
+        // fetches carry this dylib's handled key, so its own protocol passes
+        // them straight through.
+        [ESPNNotifier startWithHandledKey:kPadHandledKey];
         // The Home is chosen once the app is up, not before its drawer exists.
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2.5 * NSEC_PER_SEC)),
                        dispatch_get_main_queue(), ^{ PadOpenOnABoard(); });
