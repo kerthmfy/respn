@@ -310,6 +310,52 @@ static NSArray *ESPNVideoSectionItems(NSData *clips, NSString *league) {
     return items;
 }
 
+// The drawer's Favorite Sports section is the app's own personalization: its
+// rows are personalization links, which the app only answers with the account it
+// was signed in to, so signed out the section is empty (measured 2026-12-07:
+// `settings.mysports` carries only its Add Sport editor). The sports the store
+// has a favourite team in fill it instead, in the app's own sport row shape, so
+// a tap opens that sport's board.
+static NSData *ESPNDrawerWithFavourites(NSData *main, NSArray *slugs) {
+    if (![main length] || ![slugs count]) return main;
+    id root = [NSJSONSerialization JSONObjectWithData:main
+                                            options:NSJSONReadingMutableContainers
+                                              error:NULL];
+    NSDictionary *menu = ESPNDictValue(root, @"menu");
+    NSArray *sections = ESPNArrayValue(menu, @"contents");
+    NSDictionary *favourites = nil;
+    NSArray *sports = nil;
+    for (NSDictionary *section in sections) {
+        if (![section isKindOfClass:[NSDictionary class]]) continue;
+        // A section with no `name` is not the one: a message to nil answers
+        // NSOrderedSame, which made the Sports section the favourite one
+        // (measured on the Mac, 2026-12-07: its MLB row was the one replaced).
+        NSString *name = ESPNStringValue(section, @"name");
+        NSString *header = ESPNStringValue(section, @"header");
+        if ([name length] && [name caseInsensitiveCompare:@"mysports"] == NSOrderedSame)
+            favourites = section;
+        if ([header length] && [header caseInsensitiveCompare:@"Sports"] == NSOrderedSame)
+            sports = ESPNArrayValue(section, @"contents");
+    }
+    if (!favourites || ![sports count]) return main;
+
+    NSMutableArray *rows = [NSMutableArray array];
+    for (NSString *slug in slugs) {
+        if (![slug isKindOfClass:[NSString class]]) continue;
+        NSString *wanted = [NSString stringWithFormat:@"sport=%@", slug];
+        for (NSDictionary *row in sports) {
+            if (![row isKindOfClass:[NSDictionary class]]) continue;
+            NSString *uri = ESPNStringValue(ESPNDictValue(row, @"link"), @"uri");
+            if (![uri isEqualToString:wanted]) continue;
+            [rows addObject:[row mutableCopy]];
+            break;
+        }
+    }
+    if (![rows count]) return main;
+    [(NSMutableDictionary *)favourites setObject:rows forKey:@"contents"];
+    return [NSJSONSerialization dataWithJSONObject:root options:0 error:NULL];
+}
+
 // The iPad's board carries its headlines and its videos in the dashboard
 // payload, and both have frozen on the app's side of the wire: measured on
 // 2026-12-06, every NBA headline is from July 2015 (`itemDate`

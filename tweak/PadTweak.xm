@@ -439,6 +439,10 @@ static double PadPanelWidth(void) {
                                     statusCode:status
                                    HTTPVersion:@"HTTP/1.1"
                                   headerFields:headers];
+    // The drawer's Favorite Sports rows come from here: the app's own are
+    // personalization links, and signed out it never draws them.
+    if (ESPNIsMainURL([[self request] URL]))
+        body = ESPNDrawerWithFavourites(body, ESPNFavouriteLeagues());
     [self.client URLProtocol:self didReceiveResponse:clean
           cacheStoragePolicy:NSURLCacheStorageAllowed];
     if ([body length]) [self.client URLProtocol:self didLoadData:body];
