@@ -6,6 +6,11 @@
 // from ESPN's own league list on that day (333 leagues, 520 boards). A board
 // ESPN no longer lists (a league that folded) keeps its sport's own league, so
 // no board is left without a category. Generated: do not edit by hand.
+//
+// Two exceptions, measured on the device on 2026-12-07: softball is ESPN's
+// `baseball/college-softball` (its own `softball/` path answers 400), and
+// boxing has no sport path at all (`sports/boxing` answers "Invalid sport"),
+// so its board is not here and keeps the app's own route.
 
 static NSDictionary *ESPNCategoryTable(void) {
     static NSDictionary *map = nil;
@@ -19,7 +24,6 @@ static NSDictionary *ESPNCategoryTable(void) {
            @"racing/nascar-premier", @"auto&8",
            @"baseball/llb", @"baseball&2",
            @"baseball/college-baseball", @"baseball&8",
-           @"boxing/boxing-nation", @"boxing",
            @"soccer/eng.1", @"eng.1",
            @"soccer/esp.1", @"esp.1",
            @"racing/f1", @"f1",
@@ -528,7 +532,7 @@ static NSDictionary *ESPNCategoryTable(void) {
            @"lacrosse/womens-college-lacrosse", @"wlax",
            @"basketball/wnba", @"wnba",
            @"soccer/usa.ncaa.w.1", @"wsoccer",
-           @"softball/womens-college-softball", @"wsoftball",
+           @"baseball/college-softball", @"wsoftball",
            @"volleyball/womens-college-volleyball", @"wvolleyball",
            @"water-polo/womens-college-water-polo", @"wwaterpolo",
            nil];

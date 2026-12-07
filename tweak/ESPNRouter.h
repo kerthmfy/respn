@@ -569,7 +569,9 @@ static NSString *ESPNSportPathForLeague(NSString *league) {
                @"soccer/eng.1",                        @"soccer",
                @"tennis/atp",                          @"tennis",
                @"mma/ufc",                             @"mma",
-               @"boxing/boxing-nation",                @"boxing",
+               // Boxing has no sport path on ESPN at all (`sports/boxing`
+               // answers "Invalid sport"), so its board keeps the app's own
+               // route instead of a made-up category.
                @"football/nfl",                        @"nfldraft",
                @"basketball/nba",                      @"nbadraft",
                nil];

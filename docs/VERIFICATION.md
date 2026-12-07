@@ -188,3 +188,37 @@ Measured on the iPad, 2026-12-07, with 1.11.4 over 1.11.3:
 The panel is reached with the development channel's `panel NAME`, which scrolls
 the board's strip the way a swipe does (`setContentOffset:` plus the scroll
 view's delegate callbacks). A finger does the same swipe.
+
+## 7. The whole drawer, category by category (1.11.5)
+
+Every board the drawer carries was resolved through `ESPNCategoryForBoard`
+(519 boards, 248 categories) and each category was asked for its news and its
+standings on the device on 2026-12-07:
+
+- **News**: 244 of the 248 categories answer live articles. The three `racing`
+  ones are ESPN's own empty lists (its site API publishes no NASCAR news), and
+  `racing` on its own is 404 and is not any board's category.
+- **Standings**: 161 categories answer a table. The other 86 are cups, promotion
+  play-offs and individual sports (golf, MMA, lacrosse, tennis, charity shields),
+  which have no table on ESPN at all: the tweak's own page says "ESPN has no
+  standings for this sport." there. Three more (golf's champions and LPGA tours)
+  answer a leaderboard in another shape, not a table.
+
+Two real misroutes this sweep found, both fixed here:
+
+- **Softball** was mapped to `softball/womens-college-softball`, which answers
+  400 on ESPN: its category is `baseball/college-softball` (news 200, 14 332 B;
+  standings 200, 277 377 B). Its board's own panel is `Rankings`
+  (`rankings/build?sport=wsoftball`), which the app keeps.
+- **Boxing** was mapped to `boxing/boxing-nation`, which I had written: ESPN has
+  no `boxing` sport at all (`sports.core.api.espn.com/v2/sports/boxing` answers
+  "Invalid sport (boxing)"). Its board keeps the app's own route, and a board
+  whose sport has no category gets no Standings panel either.
+
+Measured after the fix on the iPad: the boxing board has no Standings panel and
+asks nothing for one, the softball board keeps its own `Rankings` panel, and the
+NCAAF board's Standings panel still asks
+`football/college-football/standings` (200, 14 459 B).
+
+College baseball's standings answer 403 on `site.api.espn.com` and 200 on
+`site.web.api.espn.com` (400 863 B); the tweak tries both, so the panel fills.
