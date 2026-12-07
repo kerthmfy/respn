@@ -267,3 +267,27 @@ Measured on the iPad on 2026-12-07:
 - **A date is kept.** Picking a date asks the board with `date=20261204`, which
   is passed through and answers 200 (8 829 B, that date's games). The request is
   not rewritten, so the date survives the board's own route.
+
+## 10. The phone opens on the chosen sport too (1.11.7)
+
+The launch pick was the iPad dylib's alone, so Settings' **Default sport** did
+nothing on the phone: `ScoreCenter`'s own `%ctor` only registered the protocol
+and started the notifier. The phone has the same drawer
+(`ESPNSCSlidingMenuViewController`, `ESPNSCMenuTableViewController`) and its
+sports list is the last section of the menu's table (2 sections, 1 and 14 rows),
+so the same pick is in `Tweak.xm` now: show the drawer, select the sport's row
+through the table's own delegate, hide the drawer.
+
+Measured on the iPhone on 2026-12-07 with 1.11.7:
+
+| Settings' default sport | what the app picked | the board it asked |
+|---|---|---|
+| NBA | `picked NBA 2 14` | `v3/dashboard?sport=nba` 200, drawn with live games (`capture/screens/scorecenter-iphone-default-sport-2026-12-07.png`) |
+| WNBA | `picked WNBA 8 14` | `v3/dashboard?sport=wnba` 200 |
+
+With no sport chosen the pick does not run (`no sport`), so the app's own Home
+(THE LEAD) stays the default, as before.
+
+The drawer's own table is not reachable while it is closed on the phone (the
+closed drawer's table is not in the window's tree), which is why the pick shows
+the drawer first and hides it after.

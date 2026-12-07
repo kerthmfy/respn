@@ -1055,6 +1055,107 @@ didReceiveAuthenticationChallenge:(NSURLAuthenticationChallenge *)challenge {
 
 #pragma mark - entry
 
+#pragma mark - the board the phone opens on
+
+// The phone opens on the app's own Home (THE LEAD, the myESPN panel's board),
+// and the drawer is where a board is picked. A sport chosen in Settings is
+// opened here the same way a row tap opens it: the drawer is shown, its own
+// table's `tableView:didSelectRowAtIndexPath:` is called for that sport's row,
+// and the drawer is hidden again. Nothing is picked when no sport was chosen,
+// so the app's own Home stays the default.
+//
+// The drawer container keeps its menu behind its own methods, and its table is
+// the menu's: the sports list is the last section (the first is its Home row).
+@interface ESPNSCSlidingMenuViewController : UIViewController
+- (void)showMenu;
+- (void)hideMenu;
+@property (nonatomic, assign, readonly, getter=isMenuShowing) BOOL menuShowing;
+@end
+
+static BOOL ESPNPickSportInDrawer(void) {
+    UIWindow *window = [[UIApplication sharedApplication] keyWindow];
+    if (!window) return NO;
+    NSMutableArray *stack = [NSMutableArray arrayWithObject:window];
+    while ([stack count]) {
+        UIView *view = [stack lastObject];
+        [stack removeLastObject];
+        if ([view isKindOfClass:[UITableView class]]) {
+            UITableView *table = (UITableView *)view;
+            id delegate = [table delegate];
+            if ([NSStringFromClass([delegate class]) rangeOfString:@"MenuTableViewController"].location == NSNotFound)
+                goto next;
+            if (![delegate respondsToSelector:@selector(tableView:didSelectRowAtIndexPath:)])
+                goto next;
+            if ([table numberOfSections] < 2) goto next;
+            NSInteger section = (NSInteger)[table numberOfSections] - 1;
+            NSInteger rows = (NSInteger)[table numberOfRowsInSection:section];
+            if (rows == 0) goto next;
+            NSString *wanted = ESPNLeagueMenuTitle(ESPNDefaultSport());
+            if (![wanted length]) goto next;
+            for (NSInteger i = 0; i < rows; i++) {
+                NSIndexPath *index = [NSIndexPath indexPathForRow:i inSection:section];
+                // A row below the drawer's fold has no cell of its own yet, so
+                // the data source is asked for it, as the drawer does when it
+                // scrolls.
+                UITableViewCell *cell = [table cellForRowAtIndexPath:index];
+                if (!cell) {
+                    id source = [table dataSource];
+                    if ([source respondsToSelector:@selector(tableView:cellForRowAtIndexPath:)])
+                        cell = [source tableView:table cellForRowAtIndexPath:index];
+                }
+                NSString *text = [[cell textLabel] text];
+                if ([text length] == 0) continue;
+                if ([text caseInsensitiveCompare:wanted] != NSOrderedSame) continue;
+                ESPNLog(@"picked", wanted, nil, (NSInteger)i, (long long)rows, 0, NO, 1);
+                [delegate tableView:table didSelectRowAtIndexPath:index];
+                return YES;
+            }
+            // The list is there and the sport's row is not: nothing to wait for.
+            ESPNLog(@"no row", wanted, nil, (NSInteger)section, (long long)rows, 0, NO, 1);
+            return YES;
+        }
+    next:
+        [stack addObjectsFromArray:[view subviews]];
+    }
+    return NO;
+}
+
+// A cold launch is slower than a warm one, and the drawer's table only exists
+// once the app is up, so the pick is tried again about once a second.
+static void ESPNOpenOnABoard(void);
+static void ESPNOpenOnABoardAttempt(int attempt) {
+    if (attempt > 12) return;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.5 * NSEC_PER_SEC)),
+                   dispatch_get_main_queue(), ^{
+        if (![ESPNDefaultSport() length]) {
+            ESPNLog(@"no sport", @"nothing chosen in Settings", nil, 0, 0, 0, NO, 1);
+            return;
+        }
+        id root = [[[UIApplication sharedApplication] keyWindow] rootViewController];
+        if (![root isKindOfClass:NSClassFromString(@"ESPNSCSlidingMenuViewController")]) {
+            ESPNOpenOnABoardAttempt(attempt + 1);
+            return;
+        }
+        ESPNSCSlidingMenuViewController *menu = (ESPNSCSlidingMenuViewController *)root;
+        if (![menu isMenuShowing]) [menu showMenu];
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.8 * NSEC_PER_SEC)),
+                       dispatch_get_main_queue(), ^{
+            if (!ESPNPickSportInDrawer()) {
+                ESPNOpenOnABoardAttempt(attempt + 1);
+                return;
+            }
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.6 * NSEC_PER_SEC)),
+                           dispatch_get_main_queue(), ^{
+                id container = [[[UIApplication sharedApplication] keyWindow] rootViewController];
+                if ([container isKindOfClass:NSClassFromString(@"ESPNSCSlidingMenuViewController")])
+                    [(ESPNSCSlidingMenuViewController *)container hideMenu];
+            });
+        });
+    });
+}
+
+static void ESPNOpenOnABoard(void) { ESPNOpenOnABoardAttempt(0); }
+
 // Register once, when Substrate loads the dylib into the app.
 %ctor {
     @autoreleasepool {
@@ -1067,5 +1168,9 @@ didReceiveAuthenticationChallenge:(NSURLAuthenticationChallenge *)challenge {
         // Nothing here polls until the store has a favourite team and one of the
         // two switches is on.
         [ESPNNotifier startWithHandledKey:kHandledKey];
+        // The sport chosen in Settings is opened once the app is up, not before
+        // its drawer exists. With none chosen the app's own Home stays.
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2.5 * NSEC_PER_SEC)),
+                       dispatch_get_main_queue(), ^{ ESPNOpenOnABoard(); });
     }
 }
