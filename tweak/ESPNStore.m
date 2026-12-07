@@ -332,6 +332,16 @@ void ESPNSetDefaultSport(NSString *slug) {
     ESPNStoreWrite(@"defaultSport", slug);
 }
 
+#pragma mark - the test notice
+
+BOOL ESPNTestNoticeDue(void) {
+    return ESPNStoreBool(@"testNotice", NO);
+}
+
+void ESPNSetTestNoticeDue(BOOL due) {
+    ESPNStoreWrite(@"testNotice", due ? [NSNumber numberWithBool:YES] : nil);
+}
+
 #pragma mark - what has been announced
 
 NSString *ESPNNoticeKey(NSString *kind, NSString *eventId) {
