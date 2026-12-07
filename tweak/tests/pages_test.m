@@ -96,12 +96,12 @@ int main(void) {
     expect([ESPNDrawerWithoutFavouriteSports(plain) isEqualToData:plain],
            @"a drawer with no Favorite Sports bar is left as it is");
 
-    // The drawer's Sports section gets the row of every sport the app never
-    // listed: the WNBA has a board (measured 2026-12-07: `dashboard?sport=wnba`
-    // answers 200 with a WNBA board) where the app's own list is MLB, NFL, NBA,
-    // NHL, PGA Tour, NASCAR and its Add Sport row, so its board could not be
-    // opened at all. The new rows are `item` rows like the app's own, and the
-    // Add Sport row stays last.
+    // The drawer's Sports section gets the app's own row for every sport the
+    // app keeps inside "More Sports": the section lists MLB, NBA and NASCAR,
+    // where the WNBA and the Premier League are one tap deeper. The row lifted
+    // is the app's own, with its `format: dashboard` (what a tap opens and a
+    // cell draws as), its `linkId`, its `uid` and its `context`, and only its
+    // name is the section's.
     NSString *wide =
         @"{\"menu\":{\"contents\":["
          "{\"header\":\"\",\"contents\":[{\"name\":\"Home\",\"type\":\"item\"}]},"
@@ -110,43 +110,106 @@ int main(void) {
          "{\"name\":\"NBA\",\"type\":\"item\",\"link\":{\"uri\":\"sport=nba\"}},"
          "{\"name\":\"NASCAR Cup Series\",\"type\":\"item\","
          "\"link\":{\"uri\":\"sport=auto&groupId=2\"}},"
-         "{\"name\":\"More Sports\",\"type\":\"group\"}]}]}}";
-    NSArray *menuLeagues = [NSArray arrayWithObjects:
-                            [NSDictionary dictionaryWithObjectsAndKeys:
-                             @"nba", @"slug", @"NBA", @"title", nil],
-                            [NSDictionary dictionaryWithObjectsAndKeys:
-                             @"wnba", @"slug", @"WNBA", @"title", nil],
-                            [NSDictionary dictionaryWithObjectsAndKeys:
-                             @"auto", @"slug", @"NASCAR Cup Series", @"title", nil],
-                            nil];
+         "{\"name\":\"More Sports\",\"type\":\"group\",\"children\":["
+         "{\"header\":\"\",\"contents\":["
+         "{\"name\":\"Basketball\",\"type\":\"group\",\"children\":["
+         "{\"header\":\"\",\"contents\":["
+         "{\"name\":\"NBA\",\"type\":\"item\",\"link\":{\"uri\":\"sport=nba\"}},"
+         "{\"name\":\"WNBA\",\"type\":\"item\",\"link\":{\"deleteUri\":\"\","
+         "\"type\":\"internal\",\"defaultFormat\":\"\",\"linkId\":\"wnba\","
+         "\"format\":\"dashboard\",\"uri\":\"sport=wnba\"},"
+         "\"uid\":\"59\",\"context\":\"sport\"}]}]},"
+         "{\"name\":\"Soccer\",\"type\":\"group\",\"children\":["
+         "{\"header\":\"\",\"contents\":["
+         "{\"name\":\"English PL\",\"type\":\"item\",\"link\":{\"deleteUri\":\"\","
+         "\"type\":\"internal\",\"defaultFormat\":\"\",\"linkId\":\"soccer-700\","
+         "\"format\":\"dashboard\",\"uri\":\"sport=soccer&groupId=700\"},"
+         "\"uid\":\"700\",\"context\":\"sport\"}]}]}]}]}]}]}}";
+    NSArray *menuSports = [NSArray arrayWithObjects:
+                           [NSDictionary dictionaryWithObjectsAndKeys:
+                            @"NBA", @"title", @"", @"hoist", nil],
+                           [NSDictionary dictionaryWithObjectsAndKeys:
+                            @"WNBA", @"title", @"WNBA", @"hoist", nil],
+                           [NSDictionary dictionaryWithObjectsAndKeys:
+                            @"Premier League", @"title", @"English PL", @"hoist", nil],
+                           // The app's own tree carries no such row.
+                           [NSDictionary dictionaryWithObjectsAndKeys:
+                            @"NCAAM", @"title", @"NCAAM All D1", @"hoist", nil],
+                           nil];
     NSData *withSports = ESPNDrawerWithSports([wide dataUsingEncoding:NSUTF8StringEncoding],
-                                               menuLeagues);
+                                               menuSports);
     NSArray *drawnRows = sportRows(withSports);
-    expect([drawnRows count] == 5, @"the sports are the app's own, then the missing ones");
-    if ([drawnRows count] == 5) {
+    expect([drawnRows count] == 6, @"the app's own rows, then the lifted ones");
+    if ([drawnRows count] == 6) {
         expect([[ESPNStringValue([drawnRows objectAtIndex:0], @"name") copy]
                    isEqualToString:@"MLB"], @"the app's own rows keep their place");
-        expect([[ESPNStringValue([drawnRows objectAtIndex:3], @"name") copy]
-                   isEqualToString:@"WNBA"], @"the WNBA is one of the drawer's rows");
-        expect([[ESPNStringValue([drawnRows objectAtIndex:3], @"type") copy]
-                   isEqualToString:@"item"], @"it is a row a tap opens");
-        expect([[ESPNStringValue(ESPNDictValue([drawnRows objectAtIndex:3], @"link"), @"uri") copy]
-                   isEqualToString:@"sport=wnba"],
-               @"its link is the WNBA board");
-        expect([[ESPNStringValue([drawnRows objectAtIndex:4], @"name") copy]
+        NSDictionary *wnba = [drawnRows objectAtIndex:3];
+        expect([[ESPNStringValue(wnba, @"name") copy] isEqualToString:@"WNBA"],
+               @"the WNBA is one of the drawer's rows");
+        expect([[ESPNStringValue(wnba, @"type") copy] isEqualToString:@"item"],
+               @"it is a row a tap opens");
+        expect([[ESPNStringValue(ESPNDictValue(wnba, @"link"), @"format") copy]
+                   isEqualToString:@"dashboard"], @"its link is the one a tap opens");
+        expect([[ESPNStringValue(ESPNDictValue(wnba, @"link"), @"linkId") copy]
+                   isEqualToString:@"wnba"], @"its linkId is the app's own");
+        expect([[ESPNStringValue(wnba, @"uid") copy] isEqualToString:@"59"],
+               @"its uid is the app's own");
+        expect([[ESPNStringValue(wnba, @"context") copy] isEqualToString:@"sport"],
+               @"it is drawn as a sport row");
+        NSDictionary *league = [drawnRows objectAtIndex:4];
+        expect([[ESPNStringValue(league, @"name") copy] isEqualToString:@"Premier League"],
+               @"a row is named the section's way, not the submenu's");
+        expect([[ESPNStringValue(ESPNDictValue(league, @"link"), @"uri") copy]
+                   isEqualToString:@"sport=soccer&groupId=700"],
+               @"its link is the app's own, group and all");
+        expect([[ESPNStringValue([drawnRows objectAtIndex:5], @"name") copy]
                    isEqualToString:@"More Sports"],
                @"the Add Sport row is still the last one");
     }
 
+    // A sport the section already carries is left alone, and a menu that has
+    // been lifted once is not lifted again: the same call on its own answer
+    // hands it back byte for byte.
     NSData *quiet = ESPNDrawerWithSports([wide dataUsingEncoding:NSUTF8StringEncoding],
                                           [NSArray arrayWithObjects:
                                            [NSDictionary dictionaryWithObjectsAndKeys:
-                                            @"nba", @"slug", @"NBA", @"title", nil],
-                                           // Its own NASCAR row carries the group.
-                                           [NSDictionary dictionaryWithObjectsAndKeys:
-                                            @"auto", @"slug", @"NASCAR Cup Series", @"title", nil],
+                                            @"NBA", @"title", @"", @"hoist", nil],
                                            nil]);
-    expect([sportRows(quiet) count] == 4, @"a sport the drawer already lists is not added");
+    expect([sportRows(quiet) count] == 4, @"a sport the section lists is not lifted");
+    expect([ESPNDrawerWithSports(withSports, menuSports) isEqualToData:withSports],
+           @"a drawer already lifted is left as it is");
+
+    // A device that ran 1.11.1 carries the tweak's own `item` row in its cached
+    // menu: that row is dropped, and the app's own row takes its place.
+    NSString *stale =
+        @"{\"menu\":{\"contents\":["
+         "{\"header\":\"Sports\",\"contents\":["
+         "{\"name\":\"MLB\",\"type\":\"item\",\"link\":{\"uri\":\"sport=mlb\"}},"
+         "{\"name\":\"NCAAF\",\"type\":\"item\",\"link\":{\"type\":\"internal\","
+         "\"format\":\"item\",\"uri\":\"sport=ncaaf\"}},"
+         "{\"name\":\"More Sports\",\"type\":\"group\",\"children\":["
+         "{\"header\":\"\",\"contents\":["
+         "{\"name\":\"Football\",\"type\":\"group\",\"children\":["
+         "{\"header\":\"\",\"contents\":["
+         "{\"name\":\"NCAAF All FBS (D1-A)\",\"type\":\"item\",\"link\":{"
+         "\"type\":\"internal\",\"format\":\"dashboard\",\"linkId\":\"ncf-80\","
+         "\"uri\":\"sport=ncf&groupId=80\"},\"uid\":\"23:80\",\"context\":\"sport\"}"
+         "]}]}]}]}]}]}}";
+    NSArray *staleRows =
+        sportRows(ESPNDrawerWithSports([stale dataUsingEncoding:NSUTF8StringEncoding],
+                                       [NSArray arrayWithObjects:
+                                        [NSDictionary dictionaryWithObjectsAndKeys:
+                                         @"NCAAF", @"title",
+                                         @"NCAAF All FBS (D1-A)", @"hoist", nil],
+                                        nil]));
+    expect([staleRows count] == 3, @"the row 1.11.1 added is dropped");
+    if ([staleRows count] == 3) {
+        expect([[ESPNStringValue([staleRows objectAtIndex:1], @"name") copy]
+                   isEqualToString:@"NCAAF"],
+               @"the app's own row takes its place");
+        expect([[ESPNStringValue(ESPNDictValue([staleRows objectAtIndex:1], @"link"), @"format") copy]
+                   isEqualToString:@"dashboard"], @"and it is a row a tap opens");
+    }
 
     if (failures) {
         printf("\n%d checks failed\n", failures);

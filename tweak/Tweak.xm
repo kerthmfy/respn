@@ -797,8 +797,8 @@ static NSData *ESPNVideosPayload(NSData *clips, NSString *refreshURL) {
 }
 
 // The drawer's menu: its dead Favorite Sports section is removed, and its
-// Sports section gets the row of every sport the app never listed, so the
-// boards it does not carry can be opened too.
+// Sports section gets the app's own row for every sport it keeps inside "More
+// Sports", so those boards can be opened too.
 - (void)deliverMenu {
     NSData *menu = self.probeBuffer;
     if (ESPNIsMainURL([[self request] URL])) {

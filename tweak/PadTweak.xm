@@ -441,8 +441,8 @@ static double PadPanelWidth(void) {
                                   headerFields:headers];
     // The drawer's Favorite Sports bar is dead: its rows are the app's own
     // personalization links, and signed out it never draws them. It is removed
-    // here, and the drawer's Sports section gets the row of every sport it
-    // never listed, so the boards it does not carry can be opened too.
+    // here, and the drawer's Sports section gets the app's own row for every
+    // sport it keeps inside "More Sports", so those boards can be opened too.
     if (ESPNIsMainURL([[self request] URL])) {
         body = ESPNDrawerWithoutFavouriteSports(body);
         body = ESPNDrawerWithSports(body, ESPNMenuLeagueRows());

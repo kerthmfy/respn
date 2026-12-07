@@ -123,12 +123,20 @@ static NSDictionary *ESPNStoreDictionary(NSString *key) {
 
 #pragma mark - the leagues
 
+// The drawer's Sports section is the app's own list, and its row for a sport is
+// the app's own too: the six it lists are at its top level, and every other
+// sport it knows is one tap deeper, inside its "More Sports" group. `hoist` is
+// the name that row carries there (measured on the iPad, 2026-12-07: the WNBA
+// is `WNBA`, the two college boards `NCAAF All FBS (D1-A)` and `NCAAM All
+// D1`, the Premier League `English PL`, LaLiga `Spanish LALIGA`), and it is
+// empty for the six the section already carries.
 static NSDictionary *ESPNLeagueEntry(NSString *slug, NSString *title,
-                                     NSString *drawer, BOOL teams) {
+                                     NSString *drawer, NSString *hoist, BOOL teams) {
     return [NSDictionary dictionaryWithObjectsAndKeys:
             slug, @"slug",
             title, @"title",
             (drawer ?: @""), @"drawer",
+            (hoist ?: @""), @"hoist",
             [NSNumber numberWithBool:teams], @"teams",
             nil];
 }
@@ -141,20 +149,20 @@ static NSArray *ESPNLeagueTable(void) {
     static NSArray *table = nil;
     if (table) return table;
     table = [[NSArray alloc] initWithObjects:
-             ESPNLeagueEntry(@"nfl",   @"NFL",            @"NFL",    YES),
-             ESPNLeagueEntry(@"nba",   @"NBA",            @"NBA",    YES),
-             ESPNLeagueEntry(@"nhl",   @"NHL",            @"NHL",    YES),
-             ESPNLeagueEntry(@"ncaaf", @"NCAAF",          @"",       YES),
-             ESPNLeagueEntry(@"ncaam", @"NCAAM",          @"",       YES),
-             ESPNLeagueEntry(@"wnba",  @"WNBA",           @"",       YES),
-             ESPNLeagueEntry(@"mlb",   @"MLB",            @"MLB",    YES),
-             ESPNLeagueEntry(@"mls",   @"MLS",            @"",       YES),
-             ESPNLeagueEntry(@"eng.1", @"Premier League", @"",       YES),
-             ESPNLeagueEntry(@"esp.1", @"LaLiga",         @"",       YES),
+             ESPNLeagueEntry(@"nfl",   @"NFL",            @"NFL",    @"",       YES),
+             ESPNLeagueEntry(@"nba",   @"NBA",            @"NBA",    @"",       YES),
+             ESPNLeagueEntry(@"nhl",   @"NHL",            @"NHL",    @"",       YES),
+             ESPNLeagueEntry(@"ncaaf", @"NCAAF",          @"",       @"NCAAF All FBS (D1-A)", YES),
+             ESPNLeagueEntry(@"ncaam", @"NCAAM",          @"",       @"NCAAM All D1", YES),
+             ESPNLeagueEntry(@"wnba",  @"WNBA",           @"",       @"WNBA",   YES),
+             ESPNLeagueEntry(@"mlb",   @"MLB",            @"MLB",    @"",       YES),
+             ESPNLeagueEntry(@"mls",   @"MLS",            @"",       @"MLS",    YES),
+             ESPNLeagueEntry(@"eng.1", @"Premier League", @"",       @"English PL", YES),
+             ESPNLeagueEntry(@"esp.1", @"LaLiga",         @"",       @"Spanish LALIGA", YES),
              // The app's own name for its NASCAR board is `sport=auto`; the
              // drawer lists it as NASCAR.
-             ESPNLeagueEntry(@"auto",  @"NASCAR",         @"NASCAR", NO),
-             ESPNLeagueEntry(@"f1",    @"Formula 1",      @"",       NO),
+             ESPNLeagueEntry(@"auto",  @"NASCAR",         @"NASCAR", @"",       NO),
+             ESPNLeagueEntry(@"f1",    @"Formula 1",      @"",       @"Formula 1", NO),
              nil];
     return table;
 }
@@ -210,16 +218,19 @@ NSString *ESPNLeagueMenuTitle(NSString *slug) {
     return ESPNLeagueTitle(slug);
 }
 
+// The rows every league gets in the drawer, as {title, hoist}: the name the
+// Sports section shows, and the name the app's own row for that sport carries
+// inside its "More Sports" group (empty for the six the section already has).
 NSArray *ESPNMenuLeagueRows(void) {
     static NSArray *out = nil;
     if (out) return out;
     NSMutableArray *rows = [NSMutableArray array];
     for (NSDictionary *row in ESPNLeagueTable()) {
-        NSString *slug = [row objectForKey:@"slug"];
-        NSString *title = ESPNLeagueMenuTitle(slug);
-        if (![slug length] || ![title length]) continue;
+        NSString *title = ESPNLeagueMenuTitle([row objectForKey:@"slug"]);
+        if (![title length]) continue;
         [rows addObject:[NSDictionary dictionaryWithObjectsAndKeys:
-                         slug, @"slug", title, @"title", nil]];
+                         title, @"title",
+                         ([row objectForKey:@"hoist"] ?: @""), @"hoist", nil]];
     }
     out = [rows copy];
     return out;

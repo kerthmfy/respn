@@ -350,20 +350,51 @@ static NSData *ESPNDrawerWithoutFavouriteSports(NSData *main) {
     return [NSJSONSerialization dataWithJSONObject:root options:0 error:NULL];
 }
 
-// The drawer's Sports section is the app's own list, and it is missing the
-// sports the app never listed: its six rows are MLB, NFL, NBA, NHL, PGA and
-// NASCAR, where the WNBA, the college boards and the two soccer leagues have a
-// board and no row (measured 2026-12-07: the section answers with those six,
-// where `dashboard?sport=wnba` answers 200 with a WNBA board, and
-// `dashboard?sport=mls` answers 200 with its own). A sport with no row cannot
-// be opened at all, and Settings' default sport fell back to the NBA row.
+// The app's own row for a sport, inside its "More Sports" group. That group's
+// contents are the sport groups (Football, Baseball, Basketball, …), a sport's
+// row sits in one of them or in a group inside one, and the groups have no
+// link of their own, so the row is found by its name.
+static NSDictionary *ESPNDrawerSportNamed(NSArray *nodes, NSString *name) {
+    for (NSDictionary *node in nodes) {
+        if (![node isKindOfClass:[NSDictionary class]]) continue;
+        for (NSDictionary *row in ESPNArrayValue(node, @"contents")) {
+            if (![row isKindOfClass:[NSDictionary class]]) continue;
+            NSString *shown = ESPNStringValue(row, @"name");
+            // A row with no name is not the sport's: a message to nil answers
+            // NSOrderedSame, which made the first row of a group the one.
+            if ([shown length] &&
+                [ESPNStringValue(ESPNDictValue(row, @"link"), @"uri") length] &&
+                [shown caseInsensitiveCompare:name] == NSOrderedSame) return row;
+            NSDictionary *deeper = ESPNDrawerSportNamed(ESPNArrayValue(row, @"children"), name);
+            if (deeper) return deeper;
+        }
+        NSDictionary *deeper = ESPNDrawerSportNamed(ESPNArrayValue(node, @"children"), name);
+        if (deeper) return deeper;
+    }
+    return nil;
+}
+
+// The drawer's Sports section is the app's own list, and it lists only what the
+// app's own top level carries: MLB, NFL, NBA, NHL, PGA Tour and NASCAR, where
+// the WNBA, the college boards, MLS, the Premier League, LaLiga and Formula 1
+// are kept one tap deeper, inside its own "More Sports" group (measured on the
+// iPad, 2026-12-07). A row there is the app's own, and everything a tap and a
+// cell read is on it: `link.format` is `dashboard`, and it carries the link's
+// `linkId`, the row's `uid` and `context: sport`. The rows added earlier were
+// `format: item` rows the app had built from nothing, and they neither opened
+// nor drew as a sport does (reported on the iPad, 2026-12-07).
 //
-// `leagues` is {slug, title} per sport (ESPNMenuLeagueRows). A sport the
-// section already carries is left alone, the rows the app adds are `item`
-// rows like its own, and the new ones go before its "More Sports" group row,
-// which opens the Add Sport editor and belongs at the end.
-static NSData *ESPNDrawerWithSports(NSData *main, NSArray *leagues) {
-    if (![main length] || ![leagues count]) return main;
+// So the row is lifted into the section as it stands, and only its name is the
+// section's: the app calls the Premier League's row "English PL" for its
+// submenu. Nothing is invented: a sport the app's own tree does not carry is
+// left out, and the rows go before the "More Sports" group row, which opens
+// the Add Sport editor and belongs at the end.
+//
+// `sports` is {title, hoist} per sport (ESPNMenuLeagueRows): the name the
+// section shows, and the name of the app's own row inside "More Sports". A
+// sport the section already carries (by its link) is left alone.
+static NSData *ESPNDrawerWithSports(NSData *main, NSArray *sports) {
+    if (![main length] || ![sports count]) return main;
     id root = [NSJSONSerialization JSONObjectWithData:main
                                             options:NSJSONReadingMutableContainers
                                               error:NULL];
@@ -384,47 +415,69 @@ static NSData *ESPNDrawerWithSports(NSData *main, NSArray *leagues) {
     }
     if (!section || !rows) return main;
 
-    // The app's own row for a sport carries its group as well (its NASCAR row
-    // is `sport=auto&groupId=2`, measured on the device on 2026-12-07), so a
-    // row is the sport's when its link starts with `sport=<slug>`.
+    // The rows 1.11.1 added are `format: item` rows of the tweak's own, and
+    // the app's own list carries no such row: its Home row is `dashboardTop`
+    // and its sports rows are `dashboard` (measured on the iPad, 2026-12-07).
+    // A device that ran 1.11.1 still carries them in its cached menu, so they
+    // are dropped here, and the app's own rows take their place.
+    BOOL changed = NO;
+    NSMutableArray *kept = [NSMutableArray arrayWithCapacity:[rows count]];
+    for (NSDictionary *row in rows) {
+        if (![row isKindOfClass:[NSDictionary class]]) {
+            [kept addObject:row];
+            continue;
+        }
+        // A row with no `format` is not one of them: a message to nil answers
+        // NSOrderedSame, which dropped every row of the section (measured on
+        // the Mac, 2026-12-07: its Sports section came back empty).
+        NSString *format = ESPNStringValue(ESPNDictValue(row, @"link"), @"format");
+        if ([format length] && [format caseInsensitiveCompare:@"item"] == NSOrderedSame) {
+            changed = YES;
+            continue;
+        }
+        [kept addObject:row];
+    }
+    rows = kept;
+
+    // The app's own last row is its "More Sports" group, which holds every
+    // sport its section does not list.
+    NSDictionary *more = nil;
     NSInteger last = (NSInteger)[rows count];
     for (NSInteger i = 0; i < (NSInteger)[rows count]; i++) {
         NSDictionary *row = [rows objectAtIndex:i];
         if (![row isKindOfClass:[NSDictionary class]]) continue;
         if ([ESPNStringValue(row, @"type") caseInsensitiveCompare:@"group"] == NSOrderedSame) {
+            more = row;
             last = i;
             break;
         }
     }
+    if (!more) {
+        if (!changed) return main;
+        [(NSMutableDictionary *)section setObject:rows forKey:@"contents"];
+        return [NSJSONSerialization dataWithJSONObject:root options:0 error:NULL];
+    }
 
-    BOOL changed = NO;
-    for (NSDictionary *league in leagues) {
-        if (![league isKindOfClass:[NSDictionary class]]) continue;
-        NSString *slug = ESPNStringValue(league, @"slug");
-        NSString *title = ESPNStringValue(league, @"title");
-        if (![slug length] || ![title length]) continue;
-        NSString *wanted = [NSString stringWithFormat:@"sport=%@", slug];
+    for (NSDictionary *sport in sports) {
+        if (![sport isKindOfClass:[NSDictionary class]]) continue;
+        NSString *title = ESPNStringValue(sport, @"title");
+        NSString *hoist = ESPNStringValue(sport, @"hoist");
+        if (![title length] || ![hoist length]) continue;
+        NSDictionary *row = ESPNDrawerSportNamed(ESPNArrayValue(more, @"children"), hoist);
+        NSString *uri = ESPNStringValue(ESPNDictValue(row, @"link"), @"uri");
+        if (![uri length]) continue;
         BOOL listed = NO;
-        for (NSDictionary *row in rows) {
-            if (![row isKindOfClass:[NSDictionary class]]) continue;
-            NSString *uri = ESPNStringValue(ESPNDictValue(row, @"link"), @"uri");
-            if (![uri hasPrefix:wanted]) continue;
-            if ([uri length] > [wanted length] &&
-                [uri characterAtIndex:[wanted length]] != '&') continue;
+        for (NSDictionary *entry in rows) {
+            if (![entry isKindOfClass:[NSDictionary class]]) continue;
+            NSString *taken = ESPNStringValue(ESPNDictValue(entry, @"link"), @"uri");
+            if (![taken isEqualToString:uri]) continue;
             listed = YES;
             break;
         }
         if (listed) continue;
-        [rows insertObject:[NSDictionary dictionaryWithObjectsAndKeys:
-                            title, @"name",
-                            @"item", @"type",
-                            [NSDictionary dictionaryWithObjectsAndKeys:
-                             @"internal", @"type",
-                             @"item", @"format",
-                             wanted, @"uri",
-                             nil], @"link",
-                            nil]
-                   atIndex:(NSUInteger)last];
+        NSMutableDictionary *carried = [NSMutableDictionary dictionaryWithDictionary:row];
+        [carried setObject:title forKey:@"name"];
+        [rows insertObject:carried atIndex:(NSUInteger)last];
         last++;
         changed = YES;
     }

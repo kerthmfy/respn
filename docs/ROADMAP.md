@@ -134,13 +134,24 @@ Revived's page is, a `PSListController` with a header view and groups.
 - **The cached menu is rewritten at load**, before the app draws it, with the
   same two builders a payload gets (the cached value is wrapped as the
   payload's `menu` and unwrapped after them). Measured on the iPad on
-  2026-12-07: its Sports section carried the app's own six rows plus NCAAF,
-  NCAAM, WNBA, MLS, Premier League, LaLiga and Formula 1, with the app's "More
-  Sports" row still last.
-- **The app's own rows** are `item` rows with a `sport=` link, and its last row
-  is a `group` row ("More Sports") that opens the Add Sport editor. Its NASCAR
-  row links `sport=auto&groupId=2` and its golf row `sport=golf&groupId=1`, so
-  a row is a sport's when its link starts with `sport=<slug>`.
+  2026-12-07: its Sports section carried the app's own six rows, then the
+  seven it lifted out of "More Sports", with that row still last
+  (`capture/screens/scorecenter-ipad-drawer-1.11.1-2026-12-07.png`).
+- **The app's own rows** are `item` rows whose `link` is `{deleteUri: "",
+  type: "internal", defaultFormat: "", linkId: "<sport>-<group>", format:
+  "dashboard", uri: "sport=<…>"}`, with a `uid` and `context: "sport"`, and its
+  last row is a `group` row ("More Sports") that opens the Add Sport editor.
+  Its NASCAR row links `sport=auto&groupId=2` and its golf row
+  `sport=golf&groupId=1`.
+- **The sports the section does not list are its own rows** one tap deeper:
+  inside "More Sports" the app carries the WNBA (`sport=wnba`, `uid` 59), the
+  college boards (`sport=ncf&groupId=80`, `sport=ncb&groupId=50`), MLS, the
+  Premier League, LaLiga and Formula 1. The row is lifted into the section as
+  the app built it and only renamed (`English PL` → `Premier League`), so it
+  looks like the others and a tap opens the board the app opens from there.
+  The rows 1.11.1 built itself were missing `format`, `linkId`, `uid` and
+  `context` (their `format` was `item`), so they neither opened nor drew as a
+  sport: reported on the iPad on 2026-12-07, and measured back in the cache.
 - **The default sport now opens the app.** It did not before: the pick fell
   back to the NBA's row when the sport had none (the WNBA had no row at all),
   and the board the protocol had already dialled was replaced by the NBA's.
@@ -160,9 +171,12 @@ Revived's page is, a `PSListController` with a header view and groups.
   cache at load (the one named `mysports`, or headed "Favorite Sports"), and a
   menu with none is returned as it came. Measured on the iPad on 2026-12-07:
   the cache went from three sections to two, and the WNBA pick still took row
-  8 (`picked WNBA s:8`) — the drawer itself was not reopened (no tap injector
-  on the iPad), so the bar was confirmed in the cache it draws from, not on
-  screen.
+  8 (`picked WNBA s:8`). The drawer was then captured open with `espntouch
+  tap 37 39 2 1` and `scshot`, and the bar is not there: Home, Sports and the
+  app's own rows only (`capture/screens/scorecenter-ipad-drawer-1.11.1-2026-12-07.png`).
+  A tap *inside* the drawer cannot be injected: the app's own "More Sports"
+  row does not respond to one either, so a row's own tap was not seen on the
+  device.
 
 ## Next steps
 
