@@ -9,6 +9,7 @@
 #import <Foundation/Foundation.h>
 #import "RESPNPreferences.h"
 #import "ESPNStore.h"
+#import "ESPNBanner.h"   // the bar the test notice is drawn as
 
 @interface RESPNListController : PSListController
 @end
@@ -36,8 +37,9 @@ static PSSpecifier *sFavouritesGroup = nil;
         [alerts setProperty:@"Game starts are handed to iOS, so they arrive even after "
                             "ScoreCenter is closed. Final scores are found while the app "
                             "is open. Both arrive as the device's own notifications.\n\n"
-                            "The test notice is posted five seconds from now; leave "
-                            "Settings to see it."
+                            "The test notice is drawn here at once, and again as the "
+                            "phone's own ten seconds from now; leave Settings to see "
+                            "that one."
                      forKey:@"footerText"];
         [list addObject:alerts];
         [list addObject:[PSSpecifier preferenceSpecifierNamed:@"Game start"
@@ -62,7 +64,10 @@ static PSSpecifier *sFavouritesGroup = nil;
                                                           target:self set:NULL get:NULL
                                                           detail:NULL
                                                             cell:RESPNButtonCell edit:NULL];
+        // Both keys: iOS 6's button cell and a later one read a different one,
+        // and a button bound to neither does nothing at all when it is tapped.
         [test setProperty:@"sendTestNotice" forKey:@"buttonAction"];
+        [test setProperty:@"sendTestNotice" forKey:@"action"];
         [list addObject:test];
 
         PSSpecifier *board = [PSSpecifier emptyGroupSpecifier];
@@ -127,14 +132,19 @@ static PSSpecifier *sFavouritesGroup = nil;
 }
 
 // A notice of this page's own, through the same API the app's alerts use. It is
-// posted from here, so it arrives whether or not either app is open.
+// drawn here at once, and queued with iOS as well so the device's own one can be
+// seen from the Home screen: iOS hands a local notification to the app delegate
+// instead of drawing it while the app is open, so one posted from here is never
+// drawn by it.
 - (void)sendTestNotice {
+    NSString *text = @"RE-SPN test notice: a game start reads like this.";
     UILocalNotification *note = [[UILocalNotification alloc] init];
-    note.alertBody = @"RE-SPN test notice: a game start reads like this.";
+    note.alertBody = text;
     note.soundName = UILocalNotificationDefaultSoundName;
-    note.fireDate = [NSDate dateWithTimeIntervalSinceNow:5.0];
+    note.fireDate = [NSDate dateWithTimeIntervalSinceNow:10.0];
     note.timeZone = [NSTimeZone defaultTimeZone];
     [[UIApplication sharedApplication] scheduleLocalNotification:note];
+    ESPNShowNotice(text);
 }
 
 #pragma mark - the mark and the credit

@@ -13,7 +13,8 @@ BUNDLE_NAME = RESPNPrefs
 RESPNPrefs_FILES = RESPNListController.m RESPNLeaguesController.m \
 	RESPNTeamsController.m RESPNPickController.m ../ESPNStore.m ../ESPNNotify.m
 RESPNPrefs_INSTALL_PATH = /Library/PreferenceBundles
-RESPNPrefs_FRAMEWORKS = UIKit
+# CoreGraphics too: the notice bar is laid out with CGRectGetWidth.
+RESPNPrefs_FRAMEWORKS = UIKit CoreGraphics
 RESPNPrefs_PRIVATE_FRAMEWORKS = Preferences
 # -Wno-unused-function: ESPNRouter.h (imported for the league -> sport path map)
 # is all static functions, and this page uses one of them.
