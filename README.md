@@ -37,8 +37,8 @@ Settings › RE-SPN. On the iPad it is at the bottom of the Settings sidebar.
 - **Game start** and **Final score** — the two kinds of notice, each on or off.
 - **Check every** — how often the app asks ESPN while you are using it.
 - **Default sport** — the board the iPad opens on.
-- **Send a test notice** — a notice five seconds from now; leave Settings to
-  see it.
+- **Send a test notice** — draws it here at once, and asks ScoreCenter to post it
+  at its next check; open the app to see that one, or press Home.
 
 Favourites cover the sports ESPN lists teams for: NFL, NBA, NHL, NCAAF, NCAAM,
 WNBA, MLB, MLS, the Premier League and LaLiga. NASCAR and Formula 1 are ranked by
