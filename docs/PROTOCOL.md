@@ -1009,3 +1009,39 @@ competitors carry (checked: 0 of 30 NBA ids missing across two boards).
   pass whose requests failed is tried again in two minutes. Measured on the
   iPad: the first check after a cold start can time out (`status 0`, 20 s), and
   the next one answered 200.
+
+## The drawer and the default sport (1.11.1)
+
+- **The drawer asks nothing.** Its menu is not requested on every launch: the
+  app keeps the payload it last read in its own preferences,
+  `espnsc.bootstrap.menu` in `<app container>/Library/Preferences/com.espn.ScoreCenterXL.plist`
+  (measured on the iPad on 2026-12-07: no request for `main` at all in the probe
+  log, and the cached copy carried the drawer's seven rows). `startup` names
+  the route as `bootStrapURL`
+  (`http://scores.espn.com/allsports/scorecenter/main?version=v3`).
+- **What the cached menu is**: `{contents: [{header, name, contents}, …]}`, the
+  same menu one level down from a payload's `menu` key.
+  - Section 0, no header: `Home` (`type: item`).
+  - Section 1, `Favorite Sports` (`name: mysports`): empty signed out; its rows
+    are personalization links.
+  - Section 2, `Sports`: `MLB`, `NFL`, `NBA`, `NHL`, `PGA Tour Tour`
+    (`sport=golf&groupId=1`), `NASCAR Cup Series` (`sport=auto&groupId=2`) and
+    `More Sports` (`type: group`, which opens the Add Sport editor). A board
+    row is `type: item` with `link.uri` `sport=<slug>`.
+- **Where the rewrite goes.** The cached menu is rewritten at load, before the
+  app draws it, with the same two builders a payload gets (the value is
+  wrapped as `menu` for them and unwrapped after). A payload that *is* fetched
+  is rewritten on the wire as well, so both paths agree.
+- **The rows the tweak adds** are `type: item` with the app's own link shape,
+  inserted before `More Sports`: `WNBA`, `NCAAF`, `NCAAM`, `MLS`,
+  `Premier League`, `LaLiga`, `Formula 1`. Measured on the iPad on 2026-12-07:
+  the section had 14 rows, and the Favorite Sports section drew `NBA`, `NHL`.
+- **The board the iPad opens on.** `feed.esi?sport=top` (the Home panel) is
+  answered with `dashboard?sport=<default sport>`, and the drawer's row for
+  that sport is taken once the drawer exists. Measured with the default set to
+  the WNBA: row 8 was taken, the app asked for `dashboard?sport=wnba` and no
+  NBA board, and the WNBA board drew with "No events scheduled"
+  (`capture/screens/scorecenter-ipad-wnba-2026-12-07.png`).
+- **A row the drawer lacks is not the NBA's.** Before 1.11.1 the pick fell
+  back to the NBA's row, so a default sport the drawer did not list always
+  opened the NBA board. Now that sport is simply left alone.

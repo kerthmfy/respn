@@ -69,11 +69,11 @@ container `017DC6C9-...`) and live checks of the site API.
 ## Settings
 
 Since 0.8.3 the package installs a Settings entry (`RESPNPrefs`, under
-`/Library/PreferenceBundles`, listed by PreferenceLoader). It has nothing to
-switch: the page shows the mark, the version and the acknowledgement. Checked on
-the device on 2026-12-06: `capture/screens/settings-re-spn-2026-12-06.png`.
-It was built the same way as UG Revived's page, a `PSListController` with a
-header view and one group whose footer carries the text.
+`/Library/PreferenceBundles`, listed by PreferenceLoader). Until 1.10.3 it had
+nothing to switch: the page showed the mark, the version and the
+acknowledgement. Since 1.11.0 it is the settings page: favourite teams, the two
+notices, the check interval, the iPad's board and a test notice. Built as UG
+Revived's page is, a `PSListController` with a header view and groups.
 
 ## Favourite teams and notices, 1.11.0
 
@@ -121,6 +121,40 @@ header view and one group whose footer carries the text.
   injector does not move the screen (checked again), so no row was tapped. The
   write path is the same store code the tests cover, and it writes the shared
   file the app is measured to read.
+
+## The drawer is the app's own cache, 1.11.1
+
+- **The drawer never asked.** Its menu is not fetched on every launch: the app
+  keeps the payload it last read in its own preferences, under
+  `espnsc.bootstrap.menu` in `com.espn.ScoreCenterXL.plist` (measured on the
+  iPad on 2026-12-07: no `main` request at all in the probe log, and the cached
+  copy carried the drawer's seven rows). Rewriting the payload on the wire
+  therefore never reached the drawer, which is why the Favourite Sports rows
+  and the added sports rows were never drawn.
+- **The cached menu is rewritten at load**, before the app draws it, with the
+  same two builders a payload gets (the cached value is wrapped as the
+  payload's `menu` and unwrapped after them). Measured on the iPad on
+  2026-12-07: its Favorite Sports section drew the store's two leagues (NBA,
+  NHL), and its Sports section carried the app's own six rows plus NCAAF,
+  NCAAM, WNBA, MLS, Premier League, LaLiga and Formula 1, with the app's "More
+  Sports" row still last.
+- **The app's own rows** are `item` rows with a `sport=` link, and its last row
+  is a `group` row ("More Sports") that opens the Add Sport editor. Its NASCAR
+  row links `sport=auto&groupId=2` and its golf row `sport=golf&groupId=1`, so
+  a row is a sport's when its link starts with `sport=<slug>`.
+- **The default sport now opens the app.** It did not before: the pick fell
+  back to the NBA's row when the sport had none (the WNBA had no row at all),
+  and the board the protocol had already dialled was replaced by the NBA's.
+  Measured on the iPad on 2026-12-07 with the default set to the WNBA: the
+  drawer's WNBA row was taken (row 8 of 14), the app asked
+  `dashboard?sport=wnba` and no NBA board, and the WNBA board drew with
+  "No events scheduled" (`capture/screens/scorecenter-ipad-wnba-2026-12-07.png`).
+  A sport the drawer still does not list is left alone rather than pushed to
+  the NBA row.
+- **The Settings page does write.** Measured on the iPad on 2026-12-07: the
+  store carried `defaultSport = wnba` and its four favourites (two NBA, two
+  NHL) written by the page, and the app read them at its next check (the log's
+  `start` line said `favourites 4, start 1, final 1, every 300 s`).
 
 ## Next steps
 

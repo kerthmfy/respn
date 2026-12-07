@@ -15,9 +15,11 @@ Not affiliated with ESPN.
 ## What works
 
 - **Scores** — Home, the drawer and every sport's board, with team logos. The
-  iPad opens on the NBA board (or the sport picked in Settings) instead of a
-  blank panel, and the drawer's Home row opens that board too, where signed out
-  the app's Home is a myESPN panel with nothing to draw.
+  drawer lists every sport RE-SPN handles (the app's own MLB, NFL, NBA, NHL,
+  PGA and NASCAR, plus WNBA, NCAAF, NCAAM, MLS, the Premier League, LaLiga and
+  Formula 1). The iPad opens on the default sport's board instead of a blank
+  panel, and the drawer's Home row opens that board too, where signed out the
+  app's Home is a myESPN panel with nothing to draw.
 - **Headlines** — ESPN's live news, on both apps, including a Headlines panel
   that refreshes when pulled.
 - **Videos** — ESPN's live clips. A tapped clip plays full screen in the
@@ -38,7 +40,8 @@ Settings › RE-SPN. On the iPad it is at the bottom of the Settings sidebar.
 - **Favourite Teams** — pick a sport, then the teams you follow.
 - **Game start** and **Final score** — the two kinds of notice, each on or off.
 - **Check every** — how often the app asks ESPN while you are using it.
-- **Default sport** — the board the iPad opens on.
+- **Default sport** — the board the iPad opens on, out of every sport the drawer
+  lists.
 - **Send a test notice** — draws it here at once, and asks ScoreCenter to post it
   at its next check; open the app to see that one, or press Home.
 

@@ -440,9 +440,13 @@ static double PadPanelWidth(void) {
                                    HTTPVersion:@"HTTP/1.1"
                                   headerFields:headers];
     // The drawer's Favorite Sports rows come from here: the app's own are
-    // personalization links, and signed out it never draws them.
-    if (ESPNIsMainURL([[self request] URL]))
+    // personalization links, and signed out it never draws them. Its Sports
+    // section gets the row of every sport it never listed, so the boards it
+    // does not carry can be opened too.
+    if (ESPNIsMainURL([[self request] URL])) {
         body = ESPNDrawerWithFavourites(body, ESPNFavouriteLeagues());
+        body = ESPNDrawerWithSports(body, ESPNMenuLeagueRows());
+    }
     [self.client URLProtocol:self didReceiveResponse:clean
           cacheStoragePolicy:NSURLCacheStorageAllowed];
     if ([body length]) [self.client URLProtocol:self didLoadData:body];
@@ -697,26 +701,51 @@ static BOOL PadPickSportInDrawer(void) {
                 goto next;
             if ([table numberOfSections] <= 2 || [table numberOfRowsInSection:2] == 0)
                 goto next;
-            // Section 2 is the sports list (MLB, NFL, NBA, NHL, PGA and NASCAR
-            // in the app's own list), and the board it opens on is the one
-            // Settings picked -- the NBA when nothing was picked. The row is
-            // found by its name, and its place is only a fallback: a sport the
-            // drawer does not list opens the NBA board.
-            NSString *wanted = ESPNLeagueDrawerTitle(ESPNDefaultSport());
+            // Section 2 is the sports list (the app's own six, then every sport
+            // it had no row for), and the board it opens on is the one Settings
+            // picked -- the NBA when nothing was picked. The row is found by its
+            // name, and its place is only a fallback.
+            NSString *wanted = ESPNLeagueMenuTitle(ESPNDefaultSport());
             if (![wanted length]) wanted = @"NBA";
-            NSInteger row = 2;
+            NSInteger row = -1;
+            NSMutableArray *names = [NSMutableArray array];
             for (NSInteger i = 0; i < (NSInteger)[table numberOfRowsInSection:2]; i++) {
-                UITableViewCell *cell =
-                    [table cellForRowAtIndexPath:[NSIndexPath indexPathForRow:i inSection:2]];
+                NSIndexPath *index = [NSIndexPath indexPathForRow:i inSection:2];
+                // The table only has a cell for a row that is on screen, and the
+                // sports list runs past the drawer: the data source is asked
+                // for the rows below it (measured 2026-12-07: the WNBA row was
+                // taken for the NBA one because its own cell was nil).
+                UITableViewCell *cell = [table cellForRowAtIndexPath:index];
+                if (!cell) {
+                    id source = [table dataSource];
+                    if ([source respondsToSelector:@selector(tableView:cellForRowAtIndexPath:)])
+                        cell = [source tableView:table cellForRowAtIndexPath:index];
+                }
                 NSString *text = [[cell textLabel] text];
                 if (![text length]) continue;
+                [names addObject:text];
                 if ([text caseInsensitiveCompare:wanted] != NSOrderedSame) continue;
                 row = i;
                 break;
             }
+            // A sport the drawer does not list has no row to take, and the
+            // app's own list is not the server's: it is fixed in the app, so
+            // the entries added to its payload are never drawn. The board that
+            // sport opens on is already up, dialled by the protocol at launch
+            // (measured 2026-12-07: the WNBA board answers at launch, where a
+            // pick fell back to the NBA row), so nothing is picked here and
+            // the board stays.
+            if (row < 0) {
+                PadLog(@"no row", wanted, nil, (NSInteger)[table numberOfSections],
+                       (long long)[table numberOfRowsInSection:2], 0);
+                PadLog(@"drawer", [names componentsJoinedByString:@" | "], nil,
+                       (NSInteger)[table numberOfRowsInSection:2], 0, 0);
+                return YES;
+            }
             [delegate tableView:table
                 didSelectRowAtIndexPath:[NSIndexPath indexPathForRow:row inSection:2]];
-            PadLog(@"picked", wanted, nil, (NSInteger)row, 0, 0);
+            PadLog(@"picked", wanted, nil, (NSInteger)row,
+                   (long long)[table numberOfRowsInSection:2], 0);
             return YES;
         }
     next:
@@ -763,6 +792,10 @@ static void PadOpenOnABoard(void) { PadOpenOnABoardAttempt(0); }
 %ctor {
     @autoreleasepool {
         [NSURLProtocol registerClass:[RESPNPadProtocol class]];
+        // The drawer's menu is the app's own cached copy, not a request: its
+        // Favorite Sports rows and its Sports rows are written before it draws.
+        PadLog(@"prefs", nil, nil,
+               ESPNDrawerInPreferences(ESPNFavouriteLeagues(), ESPNMenuLeagueRows()), 0, 0);
         // The favourite teams' alerts, beside the iPhone's own: this dylib's
         // fetches carry this dylib's handled key, so its own protocol passes
         // them straight through.

@@ -30,6 +30,19 @@ static NSString *const kClip =
      "\"posterImages\":{\"default\":{\"href\":\"https://a.espncdn.com/p.jpg\"}},"
      "\"links\":{\"source\":{\"HLS\":{\"href\":\"https://media.video-cdn.espn.com/hls/master.m3u8\"}}}}]}";
 
+// A drawer payload's Sports section, by its own header: the first section has
+// none, and taking that one would add nothing at all.
+static NSArray *sportRows(NSData *menu) {
+    id root = [NSJSONSerialization JSONObjectWithData:menu options:0 error:NULL];
+    NSArray *sections = ESPNArrayValue(ESPNDictValue(root, @"menu"), @"contents");
+    for (NSDictionary *section in sections) {
+        NSString *header = ESPNStringValue(section, @"header");
+        if ([header length] && [header caseInsensitiveCompare:@"Sports"] == NSOrderedSame)
+            return ESPNArrayValue(section, @"contents");
+    }
+    return nil;
+}
+
 int main(void) {
     NSString *page = ESPNVideoHTML([kClip dataUsingEncoding:NSUTF8StringEncoding]);
 
@@ -75,6 +88,58 @@ int main(void) {
                    isEqualToString:@"sport=nba"],
                @"its link is the board, not a personalization");
     }
+
+    // The drawer's Sports section gets the row of every sport the app never
+    // listed: the WNBA has a board (measured 2026-12-07: `dashboard?sport=wnba`
+    // answers 200 with a WNBA board) where the app's own list is MLB, NFL, NBA,
+    // NHL, PGA Tour, NASCAR and its Add Sport row, so its board could not be
+    // opened at all. The new rows are `item` rows like the app's own, and the
+    // Add Sport row stays last.
+    NSString *wide =
+        @"{\"menu\":{\"contents\":["
+         "{\"header\":\"\",\"contents\":[{\"name\":\"Home\",\"type\":\"item\"}]},"
+         "{\"header\":\"Sports\",\"contents\":["
+         "{\"name\":\"MLB\",\"type\":\"item\",\"link\":{\"uri\":\"sport=mlb\"}},"
+         "{\"name\":\"NBA\",\"type\":\"item\",\"link\":{\"uri\":\"sport=nba\"}},"
+         "{\"name\":\"NASCAR Cup Series\",\"type\":\"item\","
+         "\"link\":{\"uri\":\"sport=auto&groupId=2\"}},"
+         "{\"name\":\"More Sports\",\"type\":\"group\"}]}]}}";
+    NSArray *menuLeagues = [NSArray arrayWithObjects:
+                            [NSDictionary dictionaryWithObjectsAndKeys:
+                             @"nba", @"slug", @"NBA", @"title", nil],
+                            [NSDictionary dictionaryWithObjectsAndKeys:
+                             @"wnba", @"slug", @"WNBA", @"title", nil],
+                            [NSDictionary dictionaryWithObjectsAndKeys:
+                             @"auto", @"slug", @"NASCAR Cup Series", @"title", nil],
+                            nil];
+    NSData *withSports = ESPNDrawerWithSports([wide dataUsingEncoding:NSUTF8StringEncoding],
+                                               menuLeagues);
+    NSArray *drawnRows = sportRows(withSports);
+    expect([drawnRows count] == 5, @"the sports are the app's own, then the missing ones");
+    if ([drawnRows count] == 5) {
+        expect([[ESPNStringValue([drawnRows objectAtIndex:0], @"name") copy]
+                   isEqualToString:@"MLB"], @"the app's own rows keep their place");
+        expect([[ESPNStringValue([drawnRows objectAtIndex:3], @"name") copy]
+                   isEqualToString:@"WNBA"], @"the WNBA is one of the drawer's rows");
+        expect([[ESPNStringValue([drawnRows objectAtIndex:3], @"type") copy]
+                   isEqualToString:@"item"], @"it is a row a tap opens");
+        expect([[ESPNStringValue(ESPNDictValue([drawnRows objectAtIndex:3], @"link"), @"uri") copy]
+                   isEqualToString:@"sport=wnba"],
+               @"its link is the WNBA board");
+        expect([[ESPNStringValue([drawnRows objectAtIndex:4], @"name") copy]
+                   isEqualToString:@"More Sports"],
+               @"the Add Sport row is still the last one");
+    }
+
+    NSData *quiet = ESPNDrawerWithSports([wide dataUsingEncoding:NSUTF8StringEncoding],
+                                          [NSArray arrayWithObjects:
+                                           [NSDictionary dictionaryWithObjectsAndKeys:
+                                            @"nba", @"slug", @"NBA", @"title", nil],
+                                           // Its own NASCAR row carries the group.
+                                           [NSDictionary dictionaryWithObjectsAndKeys:
+                                            @"auto", @"slug", @"NASCAR Cup Series", @"title", nil],
+                                           nil]);
+    expect([sportRows(quiet) count] == 4, @"a sport the drawer already lists is not added");
 
     if (failures) {
         printf("\n%d checks failed\n", failures);
