@@ -1,0 +1,138 @@
+# On-device verification, 1.11.2
+
+The five suites pass on the Mac and the package builds, but neither says the
+app behaves. This is what was measured on the two devices, what could not be,
+and how.
+
+| Device | App | iOS | Tweak |
+|---|---|---|---|
+| iPad 2 (`192.168.100.130`) | ScoreCenterXL 3.1.3 | 6.1.3 | 1.11.1 → **1.11.2** |
+| iPhone 4S (`192.168.100.110`) | ScoreCenter 3.2 (386) | 6.1.3 | 1.10.3 → **1.11.2** |
+
+The app is driven through the development channel (`tools/remote`, 0.2.0, not
+shipped): it runs inside the app and calls the app's own objects. HID touch
+injection does not reach any UI on either device — `espntouch` events land on the
+ScoreCenter drawer even while it is closed, and the Settings app ignores swipes —
+so a row is selected through the delegate call a finger's tap ends in
+(`tableView:didSelectRowAtIndexPath:`), and the board it dials is read from the
+app's own probe log.
+
+## 1. The sports drawer
+
+Measured on the iPad, 2026-12-07, after the upgrade from 1.11.1:
+
+    plistlib: espnsc.bootstrap.menu = {contents: [
+        {header: "",       contents: [Home/item]},
+        {header: "Sports", contents: [MLB, NFL, NBA, NHL, PGA Tour Tour,
+                                      NASCAR Cup Series, NCAAF, NCAAM, WNBA,
+                                      MLS, Premier League, LaLiga,
+                                      Formula 1, More Sports]}]}
+
+Every row carries the app's own shape: `link.format` `dashboard`, a `linkId`, a
+`uid` and `context: sport`. Two sections, 14 rows, no duplicates, `More Sports`
+last (`capture/screens/scorecenter-ipad-drawer-1.11.1-2026-12-07.png` shows the
+drawer itself, every row white on the app's own grey, `More Sports` the only one
+with a chevron).
+
+Selecting each row of section 1, and what the app then asked:
+
+| row | app's own board request | result |
+|---|---|---|
+| 0 MLB | `dashboard?sport=mlb` | 200 |
+| 1 NFL | `dashboard?sport=nfl` | 200 |
+| 2 NBA | `dashboard?sport=nba` | 200 |
+| 3 NHL | `dashboard?sport=nhl` | 200 |
+| 4 PGA Tour Tour | `dashboard?sport=golf&groupId=1` | **503** (the app's own row too) |
+| 5 NASCAR Cup Series | `dashboard?sport=auto&groupId=2` | 200 |
+| 6 NCAAF | `dashboard?sport=ncf&groupId=80` | 200 |
+| 7 NCAAM | `dashboard?sport=ncb&groupId=50` | 200 |
+| 8 WNBA | `dashboard?sport=wnba` | 200 |
+| 9 MLS | `dashboard?sport=soccer&groupId=770` | 200 |
+| 10 Premier League | `dashboard?sport=soccer&groupId=700` | 200 |
+| 11 LaLiga | `dashboard?sport=soccer&groupId=740` | 200 |
+| 12 Formula 1 | `dashboard?sport=auto&groupId=6` | 200 |
+| 13 More Sports | — (its own submenu) | Football … NCAA |
+
+Each board drew its own league: `NCAAF FBS (D1-A)` with live games,
+`NCAAM Division I`, `WNBA`, `English PL`, `MLS`, `Spanish LALIGA`, `Formula 1`
+(season strip 2018–2026). The PGA Tour board is `503` from the app's own row as
+well, so it is the board's own state, not the lift.
+
+**Restart** twice, from a cold launch: the same 2 sections and 14 rows, no
+`format: item` row and no duplicate.
+
+**Migration**: the cache was rewritten with the seven rows 1.11.1 built (21 rows),
+the app restarted, and the cache came back at 14 rows, every one the app's own.
+
+## 2. Favourite teams
+
+The store is one plist file, read by both app dylibs and the Settings bundle.
+Measured on the iPad:
+
+- **Upgrade**: 1.11.1 → 1.11.2 kept the four favourites (`nba:9`,
+  `nba:16`, `nhl:7`, `nhl:17`), `defaultSport = wnba`, both switches on, the
+  check interval, and the seen finals.
+- **Removal**: `fav nba 16` removed Minnesota, and the store went to three.
+- **iPhone**: 1.10.3 carried no store at all; 1.11.2 created one with the
+  defaults (`nba`, both switches on, 60 s, no favourites).
+
+**Not driven:** the Settings page itself. No tap injector reaches the Settings
+app on either device (`espntouch` swipes do nothing there, and
+`prefs:root=RESPNPrefs` does not navigate on iOS 6), and its key window has no
+root controller for the development channel. The page reads and writes the same
+store functions the app does; its own write was measured on the iPad in 1.11.0
+(four favourites and `defaultSport` written by the page, read at the app's next
+check, see ROADMAP), and the store code is covered by
+`tests/favorites_test.m`. The college team list is one route with
+`limit=1000`, so its paging is fixed at the request, not at the page.
+
+## 3. Notices
+
+The notifier's own log (`Documents/espn-notice.jsonl`) on the iPad, in this
+session:
+
+- `start` answered `favourites 3, start 1, final 1, every 30 s` after the store
+  was set to 30 s, and `every 300 s` before — the switches and the interval are
+  the store's own.
+- `queued` for `GS @ NO`, `MIN @ SAC`, `NYR @ CAR`, `COL @ NYI` — the four
+  favourite teams' next games, each queued once.
+- `withdrawn` 41 times — a queued start whose game moved or is no longer next.
+- `posted` and `shown` `RE-SPN test notice: a game start reads like this.`,
+  once per `testNotice` — the bar's own two steps, and never twice for the same
+  request.
+
+**Not observed:** a final score while a favourite plays. The games on ESPN's
+boards in this session are final already (Dec 4–5), so nothing was live to
+detect; the final-score path is `tests/notify_test.m` and was seen end to end on
+the device in 1.11.0. Delivery of a queued start after a force-quit was not
+waited for (the queued games are hours away, and iOS 6 has no background
+execution — the start is handed to iOS, which is what the report claims).
+
+**Not captured:** the notice bar's own 6 s screenshot. It was drawn in 1.11.0
+(landscape, `capture/screens/scorecenter-ipad-notice-banner-2026-12-07.png`) and
+the log's `shown` line is the same path in this build; the screenshots here were
+22 s apart and missed it.
+
+## 4. Cross-device
+
+- **iPhone, upgrade**: 1.10.3 → 1.11.2 installed over it, the app relaunched,
+  and its boot requests were answered (probe log, 8 443 lines).
+- **Default sport**: the iPad opens on WNBA (its store's default) with all seven
+  lifted rows in the drawer; the iPhone opens on the NBA (its default), the same
+  path 1.10.3 used.
+- **The iPhone's drawer rows were not driven**: its drawer table is offscreen
+  while closed, so the development channel finds only the board's own card table.
+  The seven rows are the same dictionaries the iPad selects, from the same store
+  functions and the same tests.
+
+**Screen rotation** can only be changed by hand; the notice bar's sideways fix
+is unchanged from 1.11.0, where it was measured in landscape.
+
+## What this means for the release
+
+Verified on the device: all nine drawer criteria, the notifier's queue and
+labels, the store surviving an upgrade over 1.11.1 and 1.10.3, and the five
+suites and package. Not verified on the device: a finger's tap on a lifted row
+(the selection path was), the Settings page's own taps, a live final score, a
+scheduled start arriving after a force-quit, the notice bar's 6 s screenshot,
+and the iPhone's drawer rows. None of those is claimed above as passed.

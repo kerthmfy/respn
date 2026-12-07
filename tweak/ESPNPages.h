@@ -351,25 +351,31 @@ static NSData *ESPNDrawerWithoutFavouriteSports(NSData *main) {
 }
 
 // The app's own row for a sport, inside its "More Sports" group. That group's
-// contents are the sport groups (Football, Baseball, Basketball, …), a sport's
-// row sits in one of them or in a group inside one, and the groups have no
-// link of their own, so the row is found by its name.
-static NSDictionary *ESPNDrawerSportNamed(NSArray *nodes, NSString *name) {
-    for (NSDictionary *node in nodes) {
-        if (![node isKindOfClass:[NSDictionary class]]) continue;
-        for (NSDictionary *row in ESPNArrayValue(node, @"contents")) {
-            if (![row isKindOfClass:[NSDictionary class]]) continue;
-            NSString *shown = ESPNStringValue(row, @"name");
-            // A row with no name is not the sport's: a message to nil answers
-            // NSOrderedSame, which made the first row of a group the one.
-            if ([shown length] &&
-                [ESPNStringValue(ESPNDictValue(row, @"link"), @"uri") length] &&
-                [shown caseInsensitiveCompare:name] == NSOrderedSame) return row;
-            NSDictionary *deeper = ESPNDrawerSportNamed(ESPNArrayValue(row, @"children"), name);
-            if (deeper) return deeper;
+// rows are the sport groups (Football, Baseball, Basketball, …) and a sport's
+// row sits in one of them, or in a group inside one, so the groups are walked:
+// a group's `children` are its own groups, and each one's `contents` its rows.
+// The groups have no link, so the row is found by its own name.
+static NSDictionary *ESPNDrawerSportIn(NSDictionary *node, NSString *name) {
+    for (NSDictionary *row in ESPNArrayValue(node, @"contents")) {
+        if (![row isKindOfClass:[NSDictionary class]]) continue;
+        NSString *shown = ESPNStringValue(row, @"name");
+        // A row with no name is not the sport's: a message to nil answers
+        // NSOrderedSame, which made the first row of a group the one.
+        if ([shown length] &&
+            [ESPNStringValue(ESPNDictValue(row, @"link"), @"uri") length] &&
+            [shown caseInsensitiveCompare:name] == NSOrderedSame) return row;
+        for (NSDictionary *group in ESPNArrayValue(row, @"children")) {
+            if (![group isKindOfClass:[NSDictionary class]]) continue;
+            NSDictionary *found = ESPNDrawerSportIn(group, name);
+            if (found) return found;
         }
-        NSDictionary *deeper = ESPNDrawerSportNamed(ESPNArrayValue(node, @"children"), name);
-        if (deeper) return deeper;
+    }
+    // A group the row itself is: the "More Sports" row and each sport group
+    // keep their rows in their `children`, the groups inside them in `contents`.
+    for (NSDictionary *group in ESPNArrayValue(node, @"children")) {
+        if (![group isKindOfClass:[NSDictionary class]]) continue;
+        NSDictionary *found = ESPNDrawerSportIn(group, name);
+        if (found) return found;
     }
     return nil;
 }
@@ -463,7 +469,7 @@ static NSData *ESPNDrawerWithSports(NSData *main, NSArray *sports) {
         NSString *title = ESPNStringValue(sport, @"title");
         NSString *hoist = ESPNStringValue(sport, @"hoist");
         if (![title length] || ![hoist length]) continue;
-        NSDictionary *row = ESPNDrawerSportNamed(ESPNArrayValue(more, @"children"), hoist);
+        NSDictionary *row = ESPNDrawerSportIn(more, hoist);
         NSString *uri = ESPNStringValue(ESPNDictValue(row, @"link"), @"uri");
         if (![uri length]) continue;
         BOOL listed = NO;

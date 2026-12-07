@@ -22,15 +22,61 @@
 //   press NEEDLE         activate the control/cell around the first text match
 //   tables               visible UITableViews: index, sections, rows per section
 //   row T S R            select row R of section S in table T
+//   menu [show|hide]      the drawer container's own menu, open or closed
+//   menurow NAME          select the drawer's own row that shows NAME
+//
+// The Settings app is driven the same way: its RE-SPN page is the page's own
+// controller, and its rows are selected through the page's own delegate.
+//
+//   page                   push RE-SPN onto Settings' navigation stack
+//   cells                  the visible table's cells: label, and checkmark
+//   cellrow T S R          select row R of section S in table T
 //   tap X Y              hit-test the window at a point (points, not pixels)
 //   back                 pop the top navigation controller
 //   shot                 render the window to Documents/espn-shot.png
+//
+// The favourites and the alerts are the store's own, so these read and write it
+// through the tweak's own functions, on the app's own main queue:
+//
+//   store                favourites, switches, interval, default sport, files
+//   fav                  the favourites the store holds
+//   fav S T              toggle team T of league S (the Settings page's call)
+//   teams S              the team list the store has cached for a league
+//   notices              queued starts, finals already seen, iOS's queue
+//   tick                 run the notifier's check now
+//   testnotice           ask for a test notice, then run the check
 //
 // The window is 320x480 points on a 4S, i.e. half the screenshot's pixels.
 
 #import <UIKit/UIKit.h>
 #import <QuartzCore/QuartzCore.h>
 #import <objc/runtime.h>
+#include <dlfcn.h>
+
+// The store's own functions live in the app's tweak dylib, not in this one:
+// they are looked up by name when a command runs. Linking them would leave the
+// dylib with symbols dyld cannot bind on iOS 6, and MobileSubstrate would not
+// load it at all (measured on both devices on 2026-12-07: no marker, no ticker).
+typedef NSDictionary *(*FavouritesFn)(void);
+typedef BOOL (*ContainsFn)(NSString *, NSString *);
+typedef void (*ToggleFn)(NSString *, NSString *, NSString *, NSString *);
+typedef NSArray *(*TeamsFn)(NSString *);
+typedef NSArray *(*LeaguesFn)(void);
+typedef NSInteger (*CountFn)(void);
+typedef BOOL (*BoolFn)(void);
+typedef void (*SetBoolFn)(BOOL);
+typedef double (*IntervalFn)(void);
+typedef NSString *(*StringFn)(void);
+typedef NSDictionary *(*CachedTeamsFn)(NSString *);
+typedef NSDictionary *(*DictionaryFn)(void);
+
+// The drawer is the app's own sliding menu, and this is its own menu API.
+@protocol ESPNDrawerMenu <NSObject>
+- (void)showMenu;
+- (void)hideMenu;
+- (void)toggleMenu;
+- (BOOL)isMenuShowing;
+@end
 
 static NSString *DocsPath(void) {
     return [NSHomeDirectory() stringByAppendingPathComponent:@"Documents"];
@@ -505,6 +551,153 @@ static void RunCommand(NSString *line, NSMutableString *out) {
             Append(out, @"nothing activatable there");
         return;
     }
+    if ([cmd isEqualToString:@"menu"]) {
+        // The drawer is a sliding menu (ETRSlidingMenuViewController on the
+        // iPad, ESPNSCSlidingMenuViewController on the phone), and its own
+        // showMenu / hideMenu is the same call the hamburger button makes.
+        UIViewController *container = nil;
+        NSMutableArray *stack = [NSMutableArray arrayWithObject:[w rootViewController]];
+        while ([stack count] && !container) {
+            UIViewController *vc = [stack lastObject];
+            [stack removeLastObject];
+            if (![vc isKindOfClass:[UIViewController class]]) continue;
+            if ([vc respondsToSelector:@selector(toggleMenu)] &&
+                [vc respondsToSelector:@selector(showMenu)]) { container = vc; break; }
+            // The container is the one class the app names, so the loop looks
+            // for its own menu methods, not for a class name.
+            [stack addObjectsFromArray:[vc childViewControllers]];
+            if ([vc presentedViewController]) [stack addObject:[vc presentedViewController]];
+        }
+        if (!container) { Append(out, @"no drawer container"); return; }
+        NSString *what = [parts count] >= 2 ? [parts objectAtIndex:1] : @"toggle";
+        id<ESPNDrawerMenu> menu = (id<ESPNDrawerMenu>)container;
+        if ([what isEqualToString:@"show"]) [menu showMenu];
+        else if ([what isEqualToString:@"hide"]) [menu hideMenu];
+        else [menu toggleMenu];
+        Append(out, @"menu %@ showing=%d", what, (int)[menu isMenuShowing]);
+        return;
+    }
+    if ([cmd isEqualToString:@"menurow"] && [parts count] >= 2) {
+        // Selecting by index is fragile: the same view moves to a submenu (its
+        // own "More Sports") and back, so the row is found by the text the
+        // app's own cell shows, and selected through the delegate.
+        NSString *(^label)(NSIndexPath *) = ^NSString *(NSIndexPath *ip) {
+            NSMutableArray *tables = [NSMutableArray array];
+            if (w) CollectTables(w, tables);
+            for (UITableView *table in tables) {
+                if ([table numberOfSections] != 2) continue;
+                if (ip.section >= (NSInteger)[table numberOfSections]) continue;
+                if (ip.row >= (NSInteger)[table numberOfRowsInSection:ip.section]) continue;
+                id<UITableViewDataSource> source = [table dataSource];
+                if (![source respondsToSelector:@selector(tableView:cellForRowAtIndexPath:)])
+                    continue;
+                UITableViewCell *cell = [source tableView:table cellForRowAtIndexPath:ip];
+                NSString *text = [[cell textLabel] text];
+                if ([text length]) return text;
+            }
+            return nil;
+        };
+        NSString *needle = [[line substringFromIndex:[@"menurow " length]]
+                             stringByTrimmingCharactersInSet:
+                             [NSCharacterSet whitespaceAndNewlineCharacterSet]];
+        NSMutableArray *tables = [NSMutableArray array];
+        if (w) CollectTables(w, tables);
+        for (UITableView *table in tables) {
+            if ([table numberOfSections] != 2) continue;
+            for (NSInteger section = 0; section < 2; section++) {
+                for (NSInteger row = 0; row < (NSInteger)[table numberOfRowsInSection:section]; row++) {
+                    NSIndexPath *ip = [NSIndexPath indexPathForRow:row inSection:section];
+                    NSString *text = label(ip);
+                    if (![text length]) continue;
+                    if ([text caseInsensitiveCompare:needle] != NSOrderedSame) continue;
+                    Append(out, @"row %@ shows \"%@\"", ip, text);
+                    id<UITableViewDelegate> d = [table delegate];
+                    if ([d respondsToSelector:@selector(tableView:didSelectRowAtIndexPath:)])
+                        [d tableView:table didSelectRowAtIndexPath:ip];
+                    return;
+                }
+            }
+        }
+        Append(out, @"no row shows \"%@\"", needle);
+        return;
+    }
+    if ([cmd isEqualToString:@"page"]) {
+        // The prefs bundle is loaded by PreferenceLoader when its row is tapped,
+        // so it is loaded here first, as that tap would.
+        NSBundle *bundle = [NSBundle bundleWithPath:
+                            @"/Library/PreferenceBundles/RESPNPrefs.bundle"];
+        if (bundle && ![bundle isLoaded]) [bundle load];
+        Class page = NSClassFromString(@"RESPNListController");
+        if (!page) { Append(out, @"no RE-SPN page in this app"); return; }
+        UIViewController *root = [w rootViewController];
+        UINavigationController *nav = nil;
+        for (UIViewController *vc = root; vc && !nav; vc = [vc presentedViewController])
+            if ([vc isKindOfClass:[UINavigationController class]]) nav = (UINavigationController *)vc;
+        if (!nav && [root isKindOfClass:[UINavigationController class]])
+            nav = (UINavigationController *)root;
+        if (!nav) { Append(out, @"no navigation controller"); return; }
+        UIViewController *pushed = [[page alloc] init];
+        [nav pushViewController:pushed animated:NO];
+        Append(out, @"pushed %@", NSStringFromClass([pushed class]));
+        return;
+    }
+    if ([cmd isEqualToString:@"cells"]) {
+        NSMutableArray *tables = [NSMutableArray array];
+        if (w) CollectTables(w, tables);
+        for (NSUInteger t = 0; t < [tables count]; t++) {
+            UITableView *table = [tables objectAtIndex:t];
+            id<UITableViewDataSource> source = [table dataSource];
+            if (![source respondsToSelector:@selector(tableView:cellForRowAtIndexPath:)]) continue;
+            Append(out, @"table %lu %@", (unsigned long)t, NSStringFromClass([table class]));
+            for (NSInteger section = 0; section < (NSInteger)[table numberOfSections]; section++) {
+                for (NSInteger row = 0; row < (NSInteger)[table numberOfRowsInSection:section]; row++) {
+                    NSIndexPath *ip = [NSIndexPath indexPathForRow:row inSection:section];
+                    UITableViewCell *cell = [source tableView:table cellForRowAtIndexPath:ip];
+                    if (!cell) continue;
+                    NSString *text = [[cell textLabel] text];
+                    if (![text length]) continue;
+                    Append(out, @"  %d,%d %@%@ %@", (int)section, (int)row,
+                           [cell isKindOfClass:[UITableViewCell class]] ? @"" : @"?",
+                           [cell accessoryType] == UITableViewCellAccessoryCheckmark ? @"[x]" : @"[ ]",
+                           text);
+                }
+            }
+        }
+        return;
+    }
+    if ([cmd isEqualToString:@"cellrow"] && [parts count] >= 4) {
+        NSMutableArray *tables = [NSMutableArray array];
+        if (w) CollectTables(w, tables);
+        NSInteger t = [[parts objectAtIndex:1] integerValue];
+        NSInteger s = [[parts objectAtIndex:2] integerValue];
+        NSInteger r = [[parts objectAtIndex:3] integerValue];
+        if (t < 0 || t >= (NSInteger)[tables count]) { Append(out, @"no such table"); return; }
+        UITableView *table = [tables objectAtIndex:t];
+        if (r < 0 || r >= (NSInteger)[table numberOfRowsInSection:s]) {
+            Append(out, @"row out of range"); return;
+        }
+        NSIndexPath *ip = [NSIndexPath indexPathForRow:r inSection:s];
+        id<UITableViewDelegate> d = [table delegate];
+        Append(out, @"selecting %@ in %@", ip, NSStringFromClass([table class]));
+        if ([d respondsToSelector:@selector(tableView:didSelectRowAtIndexPath:)])
+            [d tableView:table didSelectRowAtIndexPath:ip];
+        return;
+    }
+    if ([cmd isEqualToString:@"state"]) {
+        UIViewController *container = nil;
+        NSMutableArray *stack = [NSMutableArray arrayWithObject:[w rootViewController]];
+        while ([stack count] && !container) {
+            UIViewController *vc = [stack lastObject];
+            [stack removeLastObject];
+            if ([vc respondsToSelector:@selector(isMenuShowing)] &&
+                [vc respondsToSelector:@selector(toggleMenu)]) { container = vc; break; }
+            [stack addObjectsFromArray:[vc childViewControllers]];
+            if ([vc presentedViewController]) [stack addObject:[vc presentedViewController]];
+        }
+        if (!container) { Append(out, @"no drawer container"); return; }
+        Append(out, @"menu showing=%d", (int)[(id<ESPNDrawerMenu>)container isMenuShowing]);
+        return;
+    }
     if ([cmd isEqualToString:@"back"]) {
         UIViewController *root = [w rootViewController];
         UINavigationController *nav = nil;
@@ -545,6 +738,104 @@ static void RunCommand(NSString *line, NSMutableString *out) {
         for (unsigned int i = 0; i < count; i++)
             Append(out, @"  %s", sel_getName(method_getName(methods[i])));
         if (methods) free(methods);
+        return;
+    }
+    if ([cmd isEqualToString:@"store"] || [cmd isEqualToString:@"fav"]) {
+        FavouritesFn favourites = (FavouritesFn)dlsym(RTLD_DEFAULT, "ESPNFavourites");
+        TeamsFn teams = (TeamsFn)dlsym(RTLD_DEFAULT, "ESPNFavouriteTeams");
+        LeaguesFn leagues = (LeaguesFn)dlsym(RTLD_DEFAULT, "ESPNFavouriteLeagues");
+        ContainsFn contains = (ContainsFn)dlsym(RTLD_DEFAULT, "ESPNFavouriteContains");
+        ToggleFn toggle = (ToggleFn)dlsym(RTLD_DEFAULT, "ESPNFavouriteToggle");
+        CountFn count = (CountFn)dlsym(RTLD_DEFAULT, "ESPNFavouriteCount");
+        BoolFn startOn = (BoolFn)dlsym(RTLD_DEFAULT, "ESPNStartAlertsEnabled");
+        BoolFn finalOn = (BoolFn)dlsym(RTLD_DEFAULT, "ESPNFinalAlertsEnabled");
+        BoolFn testDue = (BoolFn)dlsym(RTLD_DEFAULT, "ESPNTestNoticeDue");
+        IntervalFn interval = (IntervalFn)dlsym(RTLD_DEFAULT, "ESPNCheckInterval");
+        StringFn defaultSport = (StringFn)dlsym(RTLD_DEFAULT, "ESPNDefaultSport");
+        CachedTeamsFn cached = (CachedTeamsFn)dlsym(RTLD_DEFAULT, "ESPNCachedTeams");
+        if (!favourites || !teams || !count || !toggle) {
+            Append(out, @"the store is not loaded");
+            return;
+        }
+        if ([parts count] >= 3) {
+            NSString *slug = [parts objectAtIndex:1];
+            NSString *teamId = [parts objectAtIndex:2];
+            NSString *abbr = @"", *name = @"";
+            for (NSDictionary *team in [cached(slug) objectForKey:@"teams"]) {
+                if (![[team objectForKey:@"id"] isEqualToString:teamId]) continue;
+                abbr = [team objectForKey:@"abbreviation"] ?: @"";
+                name = [team objectForKey:@"name"] ?: @"";
+            }
+            BOOL had = contains(slug, teamId);
+            toggle(slug, teamId, abbr, name);
+            Append(out, @"%@ %@:%@ %@ (%d left)", had ? @"removed" : @"added",
+                   slug, teamId, [name length] ? name : @"?", (int)count());
+            return;
+        }
+        Append(out, @"default sport=%@ start=%d final=%d every=%.0fs test=%d count=%d",
+               defaultSport() ?: @"nil", (int)startOn(), (int)finalOn(),
+               interval(), (int)testDue(), (int)count());
+        for (NSString *slug in leagues()) {
+            NSMutableString *names = [NSMutableString string];
+            for (NSDictionary *team in teams(slug))
+                [names appendFormat:@"%@:%@ ", [team objectForKey:@"id"],
+                 [team objectForKey:@"name"]];
+            Append(out, @"  fav %@ %@", slug, names);
+        }
+        for (NSString *path in [NSArray arrayWithObjects:
+                                [@"/var/mobile/Library/Preferences" stringByAppendingPathComponent:
+                                 @"dev.kerthmfy.respn.plist"],
+                                [[[NSHomeDirectory() stringByAppendingPathComponent:
+                                   @"Library/Preferences"] stringByAppendingPathComponent:
+                                  @"dev.kerthmfy.respn.plist"] copy], nil]) {
+            NSDictionary *attrs = [[NSFileManager defaultManager]
+                                    attributesOfItemAtPath:path error:NULL];
+            Append(out, @"  %@ %@", [attrs objectForKey:NSFileModificationDate] ?: @"-", path);
+        }
+        return;
+    }
+    if ([cmd isEqualToString:@"teams"] && [parts count] >= 2) {
+        CachedTeamsFn cached = (CachedTeamsFn)dlsym(RTLD_DEFAULT, "ESPNCachedTeams");
+        if (!cached) { Append(out, @"the store is not loaded"); return; }
+        NSString *slug = [parts objectAtIndex:1];
+        NSDictionary *cache = cached(slug);
+        NSArray *list = [cache objectForKey:@"teams"];
+        Append(out, @"%@ %lu cached at %@", slug, (unsigned long)[list count],
+               [cache objectForKey:@"at"] ?: @"never");
+        for (NSDictionary *team in list)
+            Append(out, @"  %@ %@ %@", [team objectForKey:@"id"],
+                   [team objectForKey:@"abbreviation"], [team objectForKey:@"name"]);
+        return;
+    }
+    if ([cmd isEqualToString:@"notices"]) {
+        DictionaryFn seen = (DictionaryFn)dlsym(RTLD_DEFAULT, "ESPNSeenNotices");
+        DictionaryFn scheduled = (DictionaryFn)dlsym(RTLD_DEFAULT, "ESPNScheduledStarts");
+        if (!seen || !scheduled) { Append(out, @"the notifier is not loaded"); return; }
+        Append(out, @"asked for: %lu", (unsigned long)[scheduled() count]);
+        for (NSString *event in scheduled())
+            Append(out, @"  %@ for %@", event, [scheduled() objectForKey:event]);
+        Append(out, @"finals seen: %lu", (unsigned long)[seen() count]);
+        for (NSString *key in seen()) Append(out, @"  %@", key);
+        NSArray *queued = [[UIApplication sharedApplication] scheduledLocalNotifications];
+        Append(out, @"iOS queue: %lu", (unsigned long)[queued count]);
+        for (UILocalNotification *note in queued)
+            Append(out, @"  %@ %@", [note fireDate],
+                   [[note userInfo] objectForKey:@"key"] ?: [note alertBody]);
+        return;
+    }
+    if ([cmd isEqualToString:@"tick"] || [cmd isEqualToString:@"testnotice"]) {
+        Class notifier = NSClassFromString(@"ESPNNotifier");
+        if (![notifier respondsToSelector:@selector(tick:)]) {
+            Append(out, @"the notifier is not loaded");
+            return;
+        }
+        if ([cmd isEqualToString:@"testnotice"]) {
+            SetBoolFn due = (SetBoolFn)dlsym(RTLD_DEFAULT, "ESPNSetTestNoticeDue");
+            if (!due) { Append(out, @"the store is not loaded"); return; }
+            due(YES);
+        }
+        [notifier performSelector:@selector(tick:) withObject:nil];
+        Append(out, @"%@, ticked", [cmd isEqualToString:@"testnotice"] ? @"test notice due" : @"tick");
         return;
     }
     if ([cmd isEqualToString:@"windows"]) {
@@ -599,6 +890,11 @@ static void StartTicker(void) {
 %ctor {
     @autoreleasepool {
         StartTicker();
+        // Development marker: the channel proves it loaded, and whether its
+        // ticker started, by leaving a line in the app's own Documents folder.
+        [[NSString stringWithFormat:@"%@ ticker=%d\n", [NSDate date], (int)(gTicker != NULL)]
+            writeToFile:[DocsPath() stringByAppendingPathComponent:@"espn-remote-loaded.txt"]
+              atomically:YES encoding:NSUTF8StringEncoding error:NULL];
         [[NSNotificationCenter defaultCenter]
             addObserverForName:UIApplicationDidFinishLaunchingNotification
                         object:nil

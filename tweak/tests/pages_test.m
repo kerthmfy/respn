@@ -30,6 +30,27 @@ static NSString *const kClip =
      "\"posterImages\":{\"default\":{\"href\":\"https://a.espncdn.com/p.jpg\"}},"
      "\"links\":{\"source\":{\"HLS\":{\"href\":\"https://media.video-cdn.espn.com/hls/master.m3u8\"}}}}]}";
 
+// One row of the app's own drawer tree, as its cached menu carries it on the
+// iPad (2026-12-07): the link a tap opens, its linkId, the sport's uid and the
+// context a cell draws it by.
+static NSDictionary *appRow(NSString *name, NSString *uid, NSString *linkId,
+                            NSString *uri) {
+    return [NSDictionary dictionaryWithObjectsAndKeys:
+            name, @"name",
+            @"item", @"type",
+            [NSDictionary dictionaryWithObjectsAndKeys:
+             @"", @"deleteUri", @"internal", @"type", @"", @"defaultFormat",
+             @"dashboard", @"format", linkId, @"linkId", uri, @"uri", nil], @"link",
+            uid, @"uid", @"sport", @"context",
+            nil];
+}
+
+// A menu group, which is what the app's own drawer nests its rows in.
+static NSDictionary *groupOf(NSString *header, NSArray *rows) {
+    return [NSDictionary dictionaryWithObjectsAndKeys:
+            header, @"header", rows, @"contents", nil];
+}
+
 // A drawer payload's Sports section, by its own header: the first section has
 // none, and taking that one would add nothing at all.
 static NSArray *sportRows(NSData *menu) {
@@ -97,119 +118,158 @@ int main(void) {
            @"a drawer with no Favorite Sports bar is left as it is");
 
     // The drawer's Sports section gets the app's own row for every sport the
-    // app keeps inside "More Sports": the section lists MLB, NBA and NASCAR,
-    // where the WNBA and the Premier League are one tap deeper. The row lifted
-    // is the app's own, with its `format: dashboard` (what a tap opens and a
-    // cell draws as), its `linkId`, its `uid` and its `context`, and only its
-    // name is the section's.
-    NSString *wide =
-        @"{\"menu\":{\"contents\":["
-         "{\"header\":\"\",\"contents\":[{\"name\":\"Home\",\"type\":\"item\"}]},"
-         "{\"header\":\"Sports\",\"contents\":["
-         "{\"name\":\"MLB\",\"type\":\"item\",\"link\":{\"uri\":\"sport=mlb\"}},"
-         "{\"name\":\"NBA\",\"type\":\"item\",\"link\":{\"uri\":\"sport=nba\"}},"
-         "{\"name\":\"NASCAR Cup Series\",\"type\":\"item\","
-         "\"link\":{\"uri\":\"sport=auto&groupId=2\"}},"
-         "{\"name\":\"More Sports\",\"type\":\"group\",\"children\":["
-         "{\"header\":\"\",\"contents\":["
-         "{\"name\":\"Basketball\",\"type\":\"group\",\"children\":["
-         "{\"header\":\"\",\"contents\":["
-         "{\"name\":\"NBA\",\"type\":\"item\",\"link\":{\"uri\":\"sport=nba\"}},"
-         "{\"name\":\"WNBA\",\"type\":\"item\",\"link\":{\"deleteUri\":\"\","
-         "\"type\":\"internal\",\"defaultFormat\":\"\",\"linkId\":\"wnba\","
-         "\"format\":\"dashboard\",\"uri\":\"sport=wnba\"},"
-         "\"uid\":\"59\",\"context\":\"sport\"}]}]},"
-         "{\"name\":\"Soccer\",\"type\":\"group\",\"children\":["
-         "{\"header\":\"\",\"contents\":["
-         "{\"name\":\"English PL\",\"type\":\"item\",\"link\":{\"deleteUri\":\"\","
-         "\"type\":\"internal\",\"defaultFormat\":\"\",\"linkId\":\"soccer-700\","
-         "\"format\":\"dashboard\",\"uri\":\"sport=soccer&groupId=700\"},"
-         "\"uid\":\"700\",\"context\":\"sport\"}]}]}]}]}]}]}}";
-    NSArray *menuSports = [NSArray arrayWithObjects:
-                           [NSDictionary dictionaryWithObjectsAndKeys:
-                            @"NBA", @"title", @"", @"hoist", nil],
-                           [NSDictionary dictionaryWithObjectsAndKeys:
-                            @"WNBA", @"title", @"WNBA", @"hoist", nil],
-                           [NSDictionary dictionaryWithObjectsAndKeys:
-                            @"Premier League", @"title", @"English PL", @"hoist", nil],
-                           // The app's own tree carries no such row.
-                           [NSDictionary dictionaryWithObjectsAndKeys:
-                            @"NCAAM", @"title", @"NCAAM All D1", @"hoist", nil],
-                           nil];
-    NSData *withSports = ESPNDrawerWithSports([wide dataUsingEncoding:NSUTF8StringEncoding],
-                                               menuSports);
-    NSArray *drawnRows = sportRows(withSports);
-    expect([drawnRows count] == 6, @"the app's own rows, then the lifted ones");
-    if ([drawnRows count] == 6) {
-        expect([[ESPNStringValue([drawnRows objectAtIndex:0], @"name") copy]
+    // app keeps inside "More Sports". The rows below are the app's own, copied
+    // from its cached menu on the iPad (2026-12-07): a tap reads `link.format`
+    // (`dashboard`), the cell reads `uid` and `context`, and the tweak changes
+    // nothing of it but the name.
+    NSArray *lifted = [NSArray arrayWithObjects:
+        // shown name, the app's own name in the tree, uid, linkId, uri
+        [NSArray arrayWithObjects:@"WNBA", @"WNBA", @"59", @"wnba",
+         @"sport=wnba", nil],
+        [NSArray arrayWithObjects:@"NCAAF", @"NCAAF All FBS (D1-A)", @"23:80",
+         @"ncf-80", @"sport=ncf&groupId=80", nil],
+        [NSArray arrayWithObjects:@"NCAAM", @"NCAAM All D1", @"41:50",
+         @"ncb-50", @"sport=ncb&groupId=50", nil],
+        [NSArray arrayWithObjects:@"MLS", @"MLS", @"770", @"soccer-770",
+         @"sport=soccer&groupId=770", nil],
+        [NSArray arrayWithObjects:@"Premier League", @"English PL", @"700",
+         @"soccer-700", @"sport=soccer&groupId=700", nil],
+        [NSArray arrayWithObjects:@"LaLiga", @"Spanish LALIGA", @"740",
+         @"soccer-740", @"sport=soccer&groupId=740", nil],
+        [NSArray arrayWithObjects:@"Formula 1", @"Formula 1", @"2000:6",
+         @"auto-6", @"sport=auto&groupId=6", nil],
+        nil];
+
+    NSMutableArray *treeRows = [NSMutableArray array];
+    NSMutableArray *wanted = [NSMutableArray array];
+    for (NSArray *entry in lifted) {
+        [treeRows addObject:appRow([entry objectAtIndex:1], [entry objectAtIndex:2],
+                                   [entry objectAtIndex:3], [entry objectAtIndex:4])];
+        [wanted addObject:[NSDictionary dictionaryWithObjectsAndKeys:
+                           [entry objectAtIndex:0], @"title",
+                           [entry objectAtIndex:1], @"hoist", nil]];
+    }
+    // The app's own tree is what its "More Sports" row holds: the sport groups
+    // (Football, Basketball, …) and, one group down, the college boards, exactly
+    // as the iPad's cached menu nests them.
+    NSDictionary *college = [NSDictionary dictionaryWithObjectsAndKeys:
+        @"NCAA Men's Basketball", @"name", @"group", @"type",
+        [NSArray arrayWithObjects:groupOf(@"", [NSArray arrayWithObjects:
+            [treeRows objectAtIndex:1], [treeRows objectAtIndex:2], nil]), nil],
+        @"children", nil];
+    NSDictionary *tree = groupOf(@"", [NSArray arrayWithObjects:
+        [NSDictionary dictionaryWithObjectsAndKeys:
+         @"Basketball", @"name", @"group", @"type",
+         [NSArray arrayWithObjects:groupOf(@"", [NSArray arrayWithObjects:
+            [treeRows objectAtIndex:0], college, nil]), nil], @"children", nil],
+        [NSDictionary dictionaryWithObjectsAndKeys:
+         @"Soccer", @"name", @"group", @"type",
+         [NSArray arrayWithObjects:groupOf(@"", [NSArray arrayWithObjects:
+            [treeRows objectAtIndex:3], [treeRows objectAtIndex:4],
+            [treeRows objectAtIndex:5], nil]), nil], @"children", nil],
+        [NSDictionary dictionaryWithObjectsAndKeys:
+         @"Auto Racing", @"name", @"group", @"type",
+         [NSArray arrayWithObjects:groupOf(@"", [NSArray arrayWithObjects:
+            [treeRows objectAtIndex:6], nil]), nil], @"children", nil],
+        nil]);
+
+    NSDictionary *drawer = [NSDictionary dictionaryWithObject:
+        [NSDictionary dictionaryWithObject:[NSArray arrayWithObjects:
+        groupOf(@"", [NSArray arrayWithObjects:
+            [NSDictionary dictionaryWithObjectsAndKeys:
+             @"Home", @"name", @"item", @"type", nil], nil]),
+        groupOf(@"Sports", [NSArray arrayWithObjects:
+            appRow(@"MLB", @"10", @"mlb", @"sport=mlb"),
+            appRow(@"NBA", @"46", @"nba", @"sport=nba"),
+            appRow(@"NASCAR Cup Series", @"2000:2", @"auto-2", @"sport=auto&groupId=2"),
+            [NSDictionary dictionaryWithObjectsAndKeys:
+             @"More Sports", @"name", @"group", @"type",
+             [NSArray arrayWithObjects:tree, nil], @"children", nil],
+            nil]),
+        nil] forKey:@"contents"] forKey:@"menu"];
+    NSData *drawerData = [NSJSONSerialization dataWithJSONObject:drawer options:0 error:NULL];
+
+    NSArray *rows = sportRows(ESPNDrawerWithSports(drawerData, wanted));
+    expect([rows count] == 11, @"the app's own three, the seven lifted, More Sports");
+    for (NSUInteger i = 0; i < [lifted count] && 3 + i < [rows count]; i++) {
+        NSArray *entry = [lifted objectAtIndex:i];
+        NSDictionary *row = [rows objectAtIndex:3 + i];
+        NSDictionary *link = ESPNDictValue(row, @"link");
+        NSString *title = [entry objectAtIndex:0];
+        NSString *shown = [NSString stringWithFormat:@"%@ is a row of the section", title];
+        expect([[ESPNStringValue(row, @"name") copy] isEqualToString:title], shown);
+        shown = [NSString stringWithFormat:@"%@ is an item row", title];
+        expect([[ESPNStringValue(row, @"type") copy] isEqualToString:@"item"], shown);
+        shown = [NSString stringWithFormat:@"%@ keeps the app's own dashboard link", title];
+        expect([[ESPNStringValue(link, @"format") copy] isEqualToString:@"dashboard"], shown);
+        shown = [NSString stringWithFormat:@"%@ keeps its own board, group and all", title];
+        expect([[ESPNStringValue(link, @"uri") copy]
+                   isEqualToString:[entry objectAtIndex:4]], shown);
+        shown = [NSString stringWithFormat:@"%@ keeps the app's own linkId", title];
+        expect([[ESPNStringValue(link, @"linkId") copy]
+                   isEqualToString:[entry objectAtIndex:3]], shown);
+        shown = [NSString stringWithFormat:@"%@ keeps the app's own uid", title];
+        expect([[ESPNStringValue(row, @"uid") copy]
+                   isEqualToString:[entry objectAtIndex:2]], shown);
+        shown = [NSString stringWithFormat:@"%@ is still a sport row", title];
+        expect([[ESPNStringValue(row, @"context") copy] isEqualToString:@"sport"], shown);
+        shown = [NSString stringWithFormat:@"%@ keeps its link's own keys", title];
+        expect([[ESPNStringValue(link, @"type") copy] isEqualToString:@"internal"] &&
+               [ESPNStringValue(link, @"deleteUri") isEqualToString:@""] &&
+               [ESPNStringValue(link, @"defaultFormat") isEqualToString:@""], shown);
+    }
+    if ([rows count] == 11) {
+        expect([[ESPNStringValue([rows objectAtIndex:0], @"name") copy]
                    isEqualToString:@"MLB"], @"the app's own rows keep their place");
-        NSDictionary *wnba = [drawnRows objectAtIndex:3];
-        expect([[ESPNStringValue(wnba, @"name") copy] isEqualToString:@"WNBA"],
-               @"the WNBA is one of the drawer's rows");
-        expect([[ESPNStringValue(wnba, @"type") copy] isEqualToString:@"item"],
-               @"it is a row a tap opens");
-        expect([[ESPNStringValue(ESPNDictValue(wnba, @"link"), @"format") copy]
-                   isEqualToString:@"dashboard"], @"its link is the one a tap opens");
-        expect([[ESPNStringValue(ESPNDictValue(wnba, @"link"), @"linkId") copy]
-                   isEqualToString:@"wnba"], @"its linkId is the app's own");
-        expect([[ESPNStringValue(wnba, @"uid") copy] isEqualToString:@"59"],
-               @"its uid is the app's own");
-        expect([[ESPNStringValue(wnba, @"context") copy] isEqualToString:@"sport"],
-               @"it is drawn as a sport row");
-        NSDictionary *league = [drawnRows objectAtIndex:4];
-        expect([[ESPNStringValue(league, @"name") copy] isEqualToString:@"Premier League"],
-               @"a row is named the section's way, not the submenu's");
-        expect([[ESPNStringValue(ESPNDictValue(league, @"link"), @"uri") copy]
-                   isEqualToString:@"sport=soccer&groupId=700"],
-               @"its link is the app's own, group and all");
-        expect([[ESPNStringValue([drawnRows objectAtIndex:5], @"name") copy]
-                   isEqualToString:@"More Sports"],
-               @"the Add Sport row is still the last one");
+        expect([[ESPNStringValue([rows objectAtIndex:2], @"name") copy]
+                   isEqualToString:@"NASCAR Cup Series"], @"the app's own last row stays");
+        expect([[ESPNStringValue([rows objectAtIndex:10], @"name") copy]
+                   isEqualToString:@"More Sports"], @"the Add Sport row is still last");
     }
 
-    // A sport the section already carries is left alone, and a menu that has
-    // been lifted once is not lifted again: the same call on its own answer
-    // hands it back byte for byte.
-    NSData *quiet = ESPNDrawerWithSports([wide dataUsingEncoding:NSUTF8StringEncoding],
-                                          [NSArray arrayWithObjects:
-                                           [NSDictionary dictionaryWithObjectsAndKeys:
-                                            @"NBA", @"title", @"", @"hoist", nil],
-                                           nil]);
-    expect([sportRows(quiet) count] == 4, @"a sport the section lists is not lifted");
-    expect([ESPNDrawerWithSports(withSports, menuSports) isEqualToData:withSports],
+    // Lifting it again changes nothing, and a drawer that never had the rows is
+    // handed back as it came.
+    NSData *once = ESPNDrawerWithSports(drawerData, wanted);
+    expect([ESPNDrawerWithSports(once, wanted) isEqualToData:once],
            @"a drawer already lifted is left as it is");
+    NSData *bare = [NSJSONSerialization dataWithJSONObject:drawer options:0 error:NULL];
+    expect([sportRows(ESPNDrawerWithSports(bare, [NSArray arrayWithObjects:
+                                                   [NSDictionary dictionaryWithObjectsAndKeys:
+                                                    @"NBA", @"title", @"", @"hoist", nil],
+                                                   nil])) count] == 4,
+           @"a sport the section lists is not lifted");
 
-    // A device that ran 1.11.1 carries the tweak's own `item` row in its cached
-    // menu: that row is dropped, and the app's own row takes its place.
-    NSString *stale =
-        @"{\"menu\":{\"contents\":["
-         "{\"header\":\"Sports\",\"contents\":["
-         "{\"name\":\"MLB\",\"type\":\"item\",\"link\":{\"uri\":\"sport=mlb\"}},"
-         "{\"name\":\"NCAAF\",\"type\":\"item\",\"link\":{\"type\":\"internal\","
-         "\"format\":\"item\",\"uri\":\"sport=ncaaf\"}},"
-         "{\"name\":\"More Sports\",\"type\":\"group\",\"children\":["
-         "{\"header\":\"\",\"contents\":["
-         "{\"name\":\"Football\",\"type\":\"group\",\"children\":["
-         "{\"header\":\"\",\"contents\":["
-         "{\"name\":\"NCAAF All FBS (D1-A)\",\"type\":\"item\",\"link\":{"
-         "\"type\":\"internal\",\"format\":\"dashboard\",\"linkId\":\"ncf-80\","
-         "\"uri\":\"sport=ncf&groupId=80\"},\"uid\":\"23:80\",\"context\":\"sport\"}"
-         "]}]}]}]}]}]}}";
-    NSArray *staleRows =
-        sportRows(ESPNDrawerWithSports([stale dataUsingEncoding:NSUTF8StringEncoding],
-                                       [NSArray arrayWithObjects:
-                                        [NSDictionary dictionaryWithObjectsAndKeys:
-                                         @"NCAAF", @"title",
-                                         @"NCAAF All FBS (D1-A)", @"hoist", nil],
-                                        nil]));
-    expect([staleRows count] == 3, @"the row 1.11.1 added is dropped");
-    if ([staleRows count] == 3) {
-        expect([[ESPNStringValue([staleRows objectAtIndex:1], @"name") copy]
-                   isEqualToString:@"NCAAF"],
-               @"the app's own row takes its place");
-        expect([[ESPNStringValue(ESPNDictValue([staleRows objectAtIndex:1], @"link"), @"format") copy]
-                   isEqualToString:@"dashboard"], @"and it is a row a tap opens");
-    }
+    // A device that ran 1.11.1 carries the tweak's own `format: item` rows in
+    // its cached menu: they are dropped, and the app's own rows take their place.
+    NSMutableArray *staleRows = [NSMutableArray array];
+    for (NSArray *entry in lifted)
+        [staleRows addObject:[NSDictionary dictionaryWithObjectsAndKeys:
+                              [entry objectAtIndex:0], @"name",
+                              @"item", @"type",
+                              [NSDictionary dictionaryWithObjectsAndKeys:
+                               @"internal", @"type", @"item", @"format",
+                               [entry objectAtIndex:4], @"uri", nil], @"link",
+                              nil]];
+    NSMutableArray *staleContents = [NSMutableArray arrayWithObjects:
+        appRow(@"MLB", @"10", @"mlb", @"sport=mlb"), nil];
+    [staleContents addObjectsFromArray:staleRows];
+    [staleContents addObject:[NSDictionary dictionaryWithObjectsAndKeys:
+                              @"More Sports", @"name", @"group", @"type",
+                              [NSArray arrayWithObjects:tree, nil], @"children", nil]];
+    NSDictionary *staleMenu = [NSDictionary dictionaryWithObject:
+        [NSDictionary dictionaryWithObject:[NSArray arrayWithObjects:
+            groupOf(@"", [NSArray arrayWithObjects:
+                [NSDictionary dictionaryWithObjectsAndKeys:
+                 @"Home", @"name", @"item", @"type", nil], nil]),
+            [NSDictionary dictionaryWithObjectsAndKeys:
+             @"Sports", @"header", staleContents, @"contents", nil],
+            nil] forKey:@"contents"] forKey:@"menu"];
+    NSData *staleData = [NSJSONSerialization dataWithJSONObject:staleMenu options:0 error:NULL];
+    NSArray *migrated = sportRows(ESPNDrawerWithSports(staleData, wanted));
+    expect([migrated count] == 9, @"the rows 1.11.1 built are dropped, the app's are lifted");
+    if ([migrated count] == 9)
+        expect([[ESPNStringValue([migrated objectAtIndex:8], @"name") copy]
+                   isEqualToString:@"More Sports"], @"nothing is left after the Add Sport row");
 
     if (failures) {
         printf("\n%d checks failed\n", failures);

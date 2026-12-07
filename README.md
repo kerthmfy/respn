@@ -65,6 +65,14 @@ driver, and ESPN's team list does not carry them.
   its boards on every refresh, so a gesture added there would be lost. Teams are
   managed in Settings.
 
+## Verified on the device
+
+1.11.2 was installed over 1.11.1 on an iPad 2 and over 1.10.3 on an iPhone 4S,
+both on iOS 6.1.3: every sport lifted into the drawer opens its own board and
+draws its own league, `More Sports` still opens its editor, and the favourites,
+default sport and switches survive the upgrade. `docs/VERIFICATION.md` says what
+was measured, on which device, and what was not.
+
 ## Requirements
 
 - A jailbroken device on iOS 6 with Mobile Substrate
