@@ -670,7 +670,14 @@ static void ESPNStripAdBandSoon(void) {
     if (ESPNIsHomeFeedURL([request URL])) preferred = ESPNDefaultSport();
     else if (self.contentProbe)
         preferred = ESPNCachedTopLeague(ESPNTopRouteKey([request URL]));
-    self.candidates = ESPNCandidatesForURLPreferring([request URL], preferred);
+    // Which day the day asked is: one day back east of UTC for ESPN's own day,
+    // and two when Settings says the day follows this device.
+    NSInteger days = 1;
+    if ([ESPNDayFollow() isEqualToString:@"device"]) {
+        NSString *offset = ESPNQueryValue([request URL], @"timeOffset");
+        if ([offset length] && [offset integerValue] > 0) days = 2;
+    }
+    self.candidates = ESPNCandidatesForURLPreferringBy([request URL], preferred, days);
     if ([self.candidates count] == 0) {
         [self dial:[request URL]];
         return;

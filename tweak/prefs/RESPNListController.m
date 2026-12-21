@@ -83,6 +83,13 @@ static PSSpecifier *sFavouritesGroup = nil;
         [sport setProperty:@"defaultSport" forKey:@"respnKey"];
         [list addObject:sport];
 
+        PSSpecifier *days = [PSSpecifier preferenceSpecifierNamed:@"Days follow"
+                                                           target:self set:NULL get:NULL
+                                                           detail:NSClassFromString(@"RESPNPickController")
+                                                             cell:RESPNLinkCell edit:NULL];
+        [days setProperty:@"dayFollow" forKey:@"respnKey"];
+        [list addObject:days];
+
         PSSpecifier *about = [PSSpecifier emptyGroupSpecifier];
         [about setProperty:@"Thank you for using RE-SPN! Hope you enjoyed it.\n\n"
                            "The ESPN ScoreCenter app and its data belong to ESPN. "

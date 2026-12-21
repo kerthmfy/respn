@@ -48,6 +48,9 @@ Settings › RE-SPN. On the iPad it is at the bottom of the Settings sidebar.
 - **Default sport** — the board the app opens on, out of every sport the drawer
   lists, on both the iPad and the iPhone. Left unset, the app opens on its own
   Home.
+- **Days follow** — which day the date strip follows: ESPN's own day (a US day),
+  or the day where the phone is. The device's day asks a day further back, so a
+  day's games are the ones played on that day where you are.
 - **Send a test notice** — draws it here at once, and asks ScoreCenter to post it
   at its next check; open the app to see that one, or press Home.
 

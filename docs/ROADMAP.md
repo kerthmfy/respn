@@ -328,6 +328,16 @@ label DEC 21 asked `date=20261222` for the board and the events, the tweak
 dialled `20261221` (20 609 B, ten events with `gameDate 2026-12-22`), and the
 strip lit DEC 21 with that day's games drawn.
 
+## "Days follow": the device's own day, 1.11.10
+
+Settings > RE-SPN has a picker now: **Days follow** -- "ESPN's day (US)" (the
+default) or "This device's day", kept in the store under `dayFollow`. The
+device's day dials the events date two days back east of UTC instead of one, so
+a label's games are the ones played on that day where the phone is. Measured on
+the iPhone on 2026-12-22: tapping the DEC 21 label with the device's day dialled
+`date=20261220`, whose ten events are 04:00-11:00 on Dec 21 in PHT, and the
+strip lit DEC 21.
+
 ## Next steps
 
 1. Logo timeouts, 0.8.2. An image that fails is retried once on the other CDN

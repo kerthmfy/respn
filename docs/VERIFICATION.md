@@ -349,3 +349,21 @@ So the app's label "DEC N" is asked as `date=N+1`, the tweak dials `N` (once),
 and the response's games carry `gameDate N+1` -- the day the label names, lit
 and drawn. Tapping the previous day asked `date=20261220` and the tweak dialled
 `20261219` (6 943 B), and the strip lit DEC 20.
+
+## 14. "Days follow" -- the device's day (1.11.10)
+
+Settings > RE-SPN has a new picker, **Days follow**: "ESPN's day (US)" (the
+default, what 1.11.9 does) or "This device's day". The store keeps it under
+`dayFollow` (`espn` or `device`), read by both dylibs.
+
+- `espn`: the events date is moved one day back east of UTC (a day tapped is
+  answered a day late because ESPN's day is a US day).
+- `device`: it is moved **two** days back east of UTC, so the games are the ones
+  played on the day where the phone is -- the label's own day.
+
+Measured on the iPhone on 2026-12-22 with `dayFollow = device`, tapping the
+label **DEC 21**: the app asked the board for `date=20261222` (dialled the same)
+and the events for `date=20261222`, which was dialled **`date=20261220`**
+(17 023 B). The `date=20261220` response is ten events, all with `gameDate`
+between 2026-12-20T20:00Z and 2026-12-21T03:00Z -- 04:00 to 11:00 on Dec 21 in
+PHT, the day of the label tapped -- and the strip lit DEC 21.

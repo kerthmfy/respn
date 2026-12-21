@@ -378,6 +378,17 @@ int main(void) {
             @"http://www.espn.com/allsports/scorecenter/v3/events"
              "?sport=nba&date=20261218&lang=en&timeOffset=-300");
 
+        // When the day follows this device (Settings' "Days follow"), the day
+        // asked is moved two days back east of UTC: one for ESPN's US day, and
+        // one more for the day where the phone is.
+        NSURL *deviceDay = [NSURL URLWithString:
+            @"http://scores.espn.com/allsports/scorecenter/v3/events"
+             "?sport=nba&date=20261222&lang=en&timeOffset=480"];
+        expect(@"the device's day is asked two days back",
+            [[ESPNCandidatesForURLPreferringBy(deviceDay, nil, 2) objectAtIndex:0] absoluteString],
+            @"http://www.espn.com/allsports/scorecenter/v3/events"
+             "?sport=nba&date=20261220&lang=en&timeOffset=480");
+
         // Every board answers its own category: the app's group is ESPN's league
         // id, so a college board or a soccer board is not the one nearest it.
         expect(@"F1 is not NASCAR's standings",

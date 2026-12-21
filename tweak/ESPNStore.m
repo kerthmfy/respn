@@ -353,6 +353,34 @@ NSArray *ESPNCheckIntervalChoices(void) {
             nil];
 }
 
+#pragma mark - the day the date strip follows
+
+// `espn` is ESPN's own day (a US day) and `device` is the day where the phone
+// is. ESPN's `date=` is a US day, so east of UTC a day tapped is answered a
+// day late (measured on the iPhone on 2026-12-22: the label DEC 21 asked
+// date=20261222, whose games carry gameDate 2026-12-22 -- 8:00 AM on the 22nd
+// there). The device's day asks one day further back than that.
+NSString *ESPNDayFollow(void) {
+    id value = ESPNStoreCopy(@"dayFollow");
+    if (![value isKindOfClass:[NSString class]]) return @"espn";
+    if ([value isEqualToString:@"device"]) return @"device";
+    return @"espn";
+}
+
+void ESPNSetDayFollow(NSString *value) {
+    if ([value isEqualToString:@"device"] || [value isEqualToString:@"espn"])
+        ESPNStoreWrite(@"dayFollow", value);
+}
+
+NSArray *ESPNDayFollowChoices(void) {
+    return [NSArray arrayWithObjects:
+            [NSDictionary dictionaryWithObjectsAndKeys:
+             @"espn", @"value", @"ESPN's day (US)", @"title", nil],
+            [NSDictionary dictionaryWithObjectsAndKeys:
+             @"device", @"value", @"This device's day", @"title", nil],
+            nil];
+}
+
 #pragma mark - the board the iPad opens on
 
 NSString *ESPNDefaultSport(void) {

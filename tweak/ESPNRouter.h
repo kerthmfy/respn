@@ -163,7 +163,7 @@ static NSString *ESPNQuerySuffix(NSURL *url) {
 // 2026-12-19T00:00Z, so the app's strip lit DEC 19. The day asked is moved
 // back a day there, so the games land on the day tapped. A refresh (`update` or
 // `scope=current`) already carries the shifted date and is left alone.
-static NSString *ESPNDateShiftedSuffix(NSURL *url) {
+static NSString *ESPNDateShiftedSuffix(NSURL *url, NSInteger days) {
     NSString *q = [url query];
     if (![q length]) return @"";
     // Only the events list answers a date's games; the board's own date is
@@ -180,7 +180,7 @@ static NSString *ESPNDateShiftedSuffix(NSURL *url) {
     NSInteger offset = 0;
     NSString *t = ESPNQueryValue(url, @"timeOffset");
     if ([t length]) offset = [t integerValue];
-    if (offset <= 0) return ESPNQuerySuffix(url);
+    if (offset <= 0 || days <= 0) return ESPNQuerySuffix(url);
 
     NSDateFormatter *formatter = [[NSDateFormatter alloc] init];
     [formatter setDateFormat:@"yyyyMMdd"];
@@ -190,7 +190,7 @@ static NSString *ESPNDateShiftedSuffix(NSURL *url) {
         if ([pair hasPrefix:@"date="] && [pair length] == 13) {
             NSDate *day = [formatter dateFromString:[pair substringFromIndex:5]];
             if (day) {
-                NSDate *before = [day dateByAddingTimeInterval:-86400.0];
+                NSDate *before = [day dateByAddingTimeInterval:-86400.0 * (double)days];
                 [pairs addObject:[@"date=" stringByAppendingString:
                                    [formatter stringFromDate:before]]];
                 continue;
@@ -415,7 +415,8 @@ static BOOL ESPNTopCacheValid(double cachedAt, double now, double ttl) {
 // Home walk starts there instead of at the dead slug, and the rest of the
 // leagues stay behind it as the fallback: a cached league that has gone quiet
 // degrades to the full walk rather than to nothing.
-static NSArray *ESPNCandidatesForURLPreferring(NSURL *url, NSString *preferredLeague) {
+static NSArray *ESPNCandidatesForURLPreferringBy(NSURL *url, NSString *preferredLeague,
+                                                NSInteger days) {
     // An image is not a route: it is asked for over http, where the CDN answers.
     if (ESPNIsImageURL(url)) {
         NSURL *plain = ESPNPlainImageURL(url);
@@ -426,7 +427,7 @@ static NSArray *ESPNCandidatesForURLPreferring(NSURL *url, NSString *preferredLe
 
     NSString *path = [url path];
     if ([path length] == 0) path = @"/";
-    NSString *suffix = ESPNDateShiftedSuffix(url);
+    NSString *suffix = ESPNDateShiftedSuffix(url, days);
     NSMutableArray *out = [NSMutableArray arrayWithCapacity:2];
 
     // Headlines: the frozen v3 route is replaced by the live news list for the
@@ -523,11 +524,16 @@ static NSArray *ESPNCandidatesForURLPreferring(NSURL *url, NSString *preferredLe
     return out;
 }
 
+// A day tapped is shifted one day back east of UTC (see ESPNDateShiftedSuffix).
+static inline NSArray *ESPNCandidatesForURLPreferring(NSURL *url, NSString *preferredLeague) {
+    return ESPNCandidatesForURLPreferringBy(url, preferredLeague, 1);
+}
+
 // The no-state entry point: a full walk, starting at the dead slug. Only the
 // test uses it now (the tweak always passes its cache), so it must be inline to
 // stay warn-free under -Werror in the tweak build.
 static inline NSArray *ESPNCandidatesForURL(NSURL *url) {
-    return ESPNCandidatesForURLPreferring(url, nil);
+    return ESPNCandidatesForURLPreferringBy(url, nil, 1);
 }
 
 #pragma mark - the mobile box score
