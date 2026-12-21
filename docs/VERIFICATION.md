@@ -312,3 +312,21 @@ games (CLE 130 - ORL 112, GS 106 - IND 129, PHX 120 - DET 108, WSH 114 -
 BOS 119, LAC 86 - CHA 109, DAL 124 - BKN 118). **The strip's lit day after the
 tap was still not the day tapped in the screenshot taken** (it read DEC 16 in a
 scrolled strip), so the highlight still needs checking.
+
+## 12. The shift was taken twice (1.11.9)
+
+The live log on the iPhone on 2026-12-21 showed the app taking the events date
+from the board's answer: tapping a day asked the board for that day, the tweak
+dialled a day back, and the app then asked the events with the board's shifted
+`subNav.current`, which the tweak shifted again:
+
+    ask  dashboard date=20261124 -> dialled 20261123
+    ask  events    date=20261123 -> dialled 20261122      (a day too far)
+
+`ESPNDateShiftedSuffix` shifts only `/v3/events` now; the board's own date is
+left as asked, so the app asks the events with the day tapped and it is shifted
+exactly once.
+
+Measured on the iPhone after 1.11.9: the app relaunched, but no date was tapped
+in the shot I took after it, so the last check on the device is open -- tap a day
+and the log should read board date=N, events date=N, dialled N-1.

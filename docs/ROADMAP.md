@@ -317,6 +317,15 @@ leaving a refresh (`update`/`scope=current`, which already carries the shifted
 date) alone. Measured on the iPhone on 2026-12-21: tapping DEC 18 dialled
 `date=20261217` for the board and the events, and drew that day's games.
 
+## The shift was taken twice, 1.11.9
+
+The events request carries the date the board answered with (its
+`subNav.current`), so shifting the board as well shifted the day twice: tapping
+NOV 24 asked the events for NOV 23 and the tweak dialled NOV 22. Only `/v3/events`
+is shifted now, and a day tapped is asked the events for that day and dialled a
+day back once. The device relaunched with 1.11.9 but no date was tapped after it,
+so that last check is open.
+
 ## Next steps
 
 1. Logo timeouts, 0.8.2. An image that fails is retried once on the other CDN

@@ -354,13 +354,15 @@ int main(void) {
             [[ESPNCandidatesForURL(dayURL) objectAtIndex:0] absoluteString],
             @"http://www.espn.com/allsports/scorecenter/v3/events"
              "?sport=nba&date=20261217&lang=en&timeOffset=480");
+        // The board's own day is left alone: the app asks the events with the
+        // board's day next, and that one is shifted -- once.
         NSURL *boardURL = [NSURL URLWithString:
             @"http://scores.espn.com/allsports/scorecenter/v3/dashboard"
              "?sport=nba&lang=en&timeOffset=480&date=20261218"];
-        expect(@"a board's day is asked a day back too",
+        expect(@"a board's day is left alone",
             [[ESPNCandidatesForURL(boardURL) objectAtIndex:0] absoluteString],
             @"http://www.espn.com/allsports/scorecenter/v3/dashboard"
-             "?sport=nba&lang=en&timeOffset=480&date=20261217");
+             "?sport=nba&lang=en&timeOffset=480&date=20261218");
         NSURL *refreshURL = [NSURL URLWithString:
             @"http://scores.espn.com/allsports/scorecenter/v3/events"
              "?sport=nba&scope=current&update&date=20261218&lang=en&timeOffset=480"];

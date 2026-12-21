@@ -166,6 +166,13 @@ static NSString *ESPNQuerySuffix(NSURL *url) {
 static NSString *ESPNDateShiftedSuffix(NSURL *url) {
     NSString *q = [url query];
     if (![q length]) return @"";
+    // Only the events list answers a date's games; the board's own date is
+    // what the app then asks the events with, so shifting the board too would
+    // shift the day twice (measured on the iPhone on 2026-12-21: tapping
+    // NOV 24 asked the board for 20261124, the tweak dialled 20261123, and
+    // the app then asked events for 20261123, which was dialled 20261122).
+    if ([[url path] rangeOfString:@"/events"].location == NSNotFound)
+        return ESPNQuerySuffix(url);
     if ([q rangeOfString:@"date="].location == NSNotFound) return ESPNQuerySuffix(url);
     if ([q rangeOfString:@"update"].location != NSNotFound ||
         [q rangeOfString:@"scope=current"].location != NSNotFound)
