@@ -156,6 +156,44 @@ static NSString *ESPNQuerySuffix(NSURL *url) {
     return [q length] ? [@"?" stringByAppendingString:q] : @"";
 }
 
+// A `date=YYYYMMDD` query is ESPN's own day, and the games it answers carry
+// `gameDate` at 00:00Z of the next UTC day, so east of UTC the day tapped is
+// answered a day late: measured on the iPhone on 2026-12-21 (timeOffset=480),
+// tapping DEC 18 asked date=20261218 and the games came back with gameDate
+// 2026-12-19T00:00Z, so the app's strip lit DEC 19. The day asked is moved
+// back a day there, so the games land on the day tapped. A refresh (`update` or
+// `scope=current`) already carries the shifted date and is left alone.
+static NSString *ESPNDateShiftedSuffix(NSURL *url) {
+    NSString *q = [url query];
+    if (![q length]) return @"";
+    if ([q rangeOfString:@"date="].location == NSNotFound) return ESPNQuerySuffix(url);
+    if ([q rangeOfString:@"update"].location != NSNotFound ||
+        [q rangeOfString:@"scope=current"].location != NSNotFound)
+        return ESPNQuerySuffix(url);
+    NSInteger offset = 0;
+    NSString *t = ESPNQueryValue(url, @"timeOffset");
+    if ([t length]) offset = [t integerValue];
+    if (offset <= 0) return ESPNQuerySuffix(url);
+
+    NSDateFormatter *formatter = [[NSDateFormatter alloc] init];
+    [formatter setDateFormat:@"yyyyMMdd"];
+    [formatter setTimeZone:[NSTimeZone timeZoneWithAbbreviation:@"UTC"]];
+    NSMutableArray *pairs = [NSMutableArray array];
+    for (NSString *pair in [q componentsSeparatedByString:@"&"]) {
+        if ([pair hasPrefix:@"date="] && [pair length] == 13) {
+            NSDate *day = [formatter dateFromString:[pair substringFromIndex:5]];
+            if (day) {
+                NSDate *before = [day dateByAddingTimeInterval:-86400.0];
+                [pairs addObject:[@"date=" stringByAppendingString:
+                                   [formatter stringFromDate:before]]];
+                continue;
+            }
+        }
+        [pairs addObject:pair];
+    }
+    return [@"?" stringByAppendingString:[pairs componentsJoinedByString:@"&"]];
+}
+
 // --- headlines ------------------------------------------------------------
 //
 // The tab asks /allsports/scorecenter/v3/headlines/build?sport=<league>. ESPN
@@ -381,7 +419,7 @@ static NSArray *ESPNCandidatesForURLPreferring(NSURL *url, NSString *preferredLe
 
     NSString *path = [url path];
     if ([path length] == 0) path = @"/";
-    NSString *suffix = ESPNQuerySuffix(url);
+    NSString *suffix = ESPNDateShiftedSuffix(url);
     NSMutableArray *out = [NSMutableArray arrayWithCapacity:2];
 
     // Headlines: the frozen v3 route is replaced by the live news list for the

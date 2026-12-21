@@ -291,3 +291,24 @@ With no sport chosen the pick does not run (`no sport`), so the app's own Home
 The drawer's own table is not reachable while it is closed on the phone (the
 closed drawer's table is not in the window's tree), which is why the pick shows
 the drawer first and hides it after.
+
+## 11. A date tapped is a day late east of UTC (1.11.8)
+
+On the iPhone on 2026-12-21 (timeOffset=480, PHT): tapping DEC 18 asked
+
+    v3/dashboard?sport=nba&lang=en&timeOffset=480&date=20261218   -> 1 707 B (old v3 shell)
+    v3/events?sport=nba&date=20261218&lang=en&timeOffset=480      -> 12 games, 20 467 B
+
+and the games came back with `gameDate: 2026-12-19T00:00:00Z`, so the app's
+date strip lit DEC 19 while its own `subNav.current` read 2026-12-18. ESPN's
+`date=N` is a US day; east of UTC its games fall on the local day after it.
+
+`ESPNDateShiftedSuffix` (ESPNRouter.h) moves the asked day back a day when
+`timeOffset` is positive, and leaves a refresh (`update` or `scope=current`)
+alone because it already carries the shifted date. Measured after 1.11.8 on the
+iPhone: tapping DEC 18 asked `date=20261218` and the tweak dialled
+`date=20261217` for both the board and the events list, which drew that day's
+games (CLE 130 - ORL 112, GS 106 - IND 129, PHX 120 - DET 108, WSH 114 -
+BOS 119, LAC 86 - CHA 109, DAL 124 - BKN 118). **The strip's lit day after the
+tap was still not the day tapped in the screenshot taken** (it read DEC 16 in a
+scrolled strip), so the highlight still needs checking.

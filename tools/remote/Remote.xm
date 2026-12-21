@@ -33,6 +33,7 @@
 //   cellrow T S R          select row R of section S in table T
 //   segment NAME           select the board's own tab, by its title
 //   panel NAME             scroll the board's strip to the panel headed NAME
+//   dates                  the date strip's labels, and which one is lit
 //   tap X Y              hit-test the window at a point (points, not pixels)
 //   back                 pop the top navigation controller
 //   shot                 render the window to Documents/espn-shot.png
@@ -683,6 +684,26 @@ static void RunCommand(NSString *line, NSMutableString *out) {
         Append(out, @"selecting %@ in %@", ip, NSStringFromClass([table class]));
         if ([d respondsToSelector:@selector(tableView:didSelectRowAtIndexPath:)])
             [d tableView:table didSelectRowAtIndexPath:ip];
+        return;
+    }
+    if ([cmd isEqualToString:@"dates"]) {
+        // A day's label is lit when it is the one the strip has chosen: the
+        // label's own colour is the app's, so it is printed beside its text.
+        NSMutableArray *stack = [NSMutableArray arrayWithObject:[w rootViewController].view];
+        while ([stack count]) {
+            UIView *v = [stack lastObject];
+            [stack removeLastObject];
+            NSString *text = ViewText(v);
+            if ([text length] > 0 && [text length] <= 12 &&
+                [text rangeOfCharacterFromSet:[NSCharacterSet lowercaseLetterCharacterSet]].location
+                    == NSNotFound &&
+                [v isKindOfClass:[UILabel class]]) {
+                CGFloat r = 0, g = 0, b = 0, a = 0;
+                [[(UILabel *)v textColor] getRed:&r green:&g blue:&b alpha:&a];
+                Append(out, @"date \"%@\" %.2f %.2f %.2f", text, r, g, b);
+            }
+            [stack addObjectsFromArray:[v subviews]];
+        }
         return;
     }
     if ([cmd isEqualToString:@"panel"] && [parts count] >= 2) {

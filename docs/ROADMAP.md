@@ -307,6 +307,16 @@ delegate, hide it. Measured on the iPhone on 2026-12-07: default NBA ->
 `picked WNBA 8 14`, `dashboard?sport=wnba` 200. With no sport chosen nothing is
 picked and the app's own Home stays.
 
+## A date tapped was a day late, 1.11.8
+
+ESPN's `date=YYYYMMDD` is a US day, and its games carry `gameDate` at 00:00Z of
+the next UTC day; east of UTC (`timeOffset=480`), tapping DEC 18 asked
+`date=20261218` and the games came back as 2026-12-19, so the strip lit DEC 19.
+The asked day is moved back a day east of UTC now (`ESPNDateShiftedSuffix`),
+leaving a refresh (`update`/`scope=current`, which already carries the shifted
+date) alone. Measured on the iPhone on 2026-12-21: tapping DEC 18 dialled
+`date=20261217` for the board and the events, and drew that day's games.
+
 ## Next steps
 
 1. Logo timeouts, 0.8.2. An image that fails is retried once on the other CDN

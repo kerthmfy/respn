@@ -345,6 +345,37 @@ int main(void) {
                 @"http://m.espn.com/nba/gamecast?gameId=401909452&appsrc=sc"]) == ESPNGamecastRecap
                 ? @"recap" : @"other", @"recap");
 
+        // A day tapped east of UTC is asked a day back: ESPN's day is its own,
+        // and its games carry gameDate at 00:00Z of the next UTC day.
+        NSURL *dayURL = [NSURL URLWithString:
+            @"http://scores.espn.com/allsports/scorecenter/v3/events"
+             "?sport=nba&date=20261218&lang=en&timeOffset=480"];
+        expect(@"the day tapped is asked a day back",
+            [[ESPNCandidatesForURL(dayURL) objectAtIndex:0] absoluteString],
+            @"http://www.espn.com/allsports/scorecenter/v3/events"
+             "?sport=nba&date=20261217&lang=en&timeOffset=480");
+        NSURL *boardURL = [NSURL URLWithString:
+            @"http://scores.espn.com/allsports/scorecenter/v3/dashboard"
+             "?sport=nba&lang=en&timeOffset=480&date=20261218"];
+        expect(@"a board's day is asked a day back too",
+            [[ESPNCandidatesForURL(boardURL) objectAtIndex:0] absoluteString],
+            @"http://www.espn.com/allsports/scorecenter/v3/dashboard"
+             "?sport=nba&lang=en&timeOffset=480&date=20261217");
+        NSURL *refreshURL = [NSURL URLWithString:
+            @"http://scores.espn.com/allsports/scorecenter/v3/events"
+             "?sport=nba&scope=current&update&date=20261218&lang=en&timeOffset=480"];
+        expect(@"a refresh keeps the day it carries",
+            [[ESPNCandidatesForURL(refreshURL) objectAtIndex:0] absoluteString],
+            @"http://www.espn.com/allsports/scorecenter/v3/events"
+             "?sport=nba&scope=current&update&date=20261218&lang=en&timeOffset=480");
+        NSURL *westURL = [NSURL URLWithString:
+            @"http://scores.espn.com/allsports/scorecenter/v3/events"
+             "?sport=nba&date=20261218&lang=en&timeOffset=-300"];
+        expect(@"west of UTC the day is kept",
+            [[ESPNCandidatesForURL(westURL) objectAtIndex:0] absoluteString],
+            @"http://www.espn.com/allsports/scorecenter/v3/events"
+             "?sport=nba&date=20261218&lang=en&timeOffset=-300");
+
         // Every board answers its own category: the app's group is ESPN's league
         // id, so a college board or a soccer board is not the one nearest it.
         expect(@"F1 is not NASCAR's standings",
