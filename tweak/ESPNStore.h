@@ -67,14 +67,6 @@ extern NSArray *ESPNCheckIntervalChoices(void);        // seconds, as numbers
 extern NSString *ESPNDefaultSport(void);
 extern void ESPNSetDefaultSport(NSString *slug);
 
-// Which day the date strip follows: `espn`, ESPN's own day (a US day), or
-// `device`, the day where the phone is. East of UTC ESPN's games fall on the
-// day after a label, so a day tapped is asked a day late; the device's day asks
-// a day further back, so a label's games are those played on that day.
-extern NSString *ESPNDayFollow(void);
-extern void ESPNSetDayFollow(NSString *value);
-extern NSArray *ESPNDayFollowChoices(void);         // {value, title}
-
 // A game is announced once. What has been sent is kept by kind and event, so a
 // second check of the same board never posts the same final score twice.
 extern NSDictionary *ESPNSeenNotices(void);

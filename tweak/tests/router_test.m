@@ -350,10 +350,10 @@ int main(void) {
         NSURL *dayURL = [NSURL URLWithString:
             @"http://scores.espn.com/allsports/scorecenter/v3/events"
              "?sport=nba&date=20261218&lang=en&timeOffset=480"];
-        expect(@"the day tapped is asked a day back",
+        expect(@"the day asked is left as it is",
             [[ESPNCandidatesForURL(dayURL) objectAtIndex:0] absoluteString],
             @"http://www.espn.com/allsports/scorecenter/v3/events"
-             "?sport=nba&date=20261217&lang=en&timeOffset=480");
+             "?sport=nba&date=20261218&lang=en&timeOffset=480");
         // The board's own day is left alone: the app asks the events with the
         // board's day next, and that one is shifted -- once.
         NSURL *boardURL = [NSURL URLWithString:
@@ -377,17 +377,29 @@ int main(void) {
             [[ESPNCandidatesForURL(westURL) objectAtIndex:0] absoluteString],
             @"http://www.espn.com/allsports/scorecenter/v3/events"
              "?sport=nba&date=20261218&lang=en&timeOffset=-300");
-
-        // When the day follows this device (Settings' "Days follow"), the day
-        // asked is moved two days back east of UTC: one for ESPN's US day, and
-        // one more for the day where the phone is.
-        NSURL *deviceDay = [NSURL URLWithString:
-            @"http://scores.espn.com/allsports/scorecenter/v3/events"
-             "?sport=nba&date=20261222&lang=en&timeOffset=480"];
-        expect(@"the device's day is asked two days back",
-            [[ESPNCandidatesForURLPreferringBy(deviceDay, nil, 2) objectAtIndex:0] absoluteString],
+        // A date tapped is the phone's day, and ESPN's `date` is a US day: its
+        // games carry gameDate at 00:00Z of the next UTC day, so east of UTC
+        // they fall on the local day after it. The date asked is dialled a day
+        // back, so the label's games are the ones played on its day.
+        NSURL *dated = [NSURL URLWithString:
             @"http://www.espn.com/allsports/scorecenter/v3/events"
-             "?sport=nba&date=20261220&lang=en&timeOffset=480");
+             "?sport=nba&date=20261223&lang=en&timeOffset=480"];
+        expect(@"the date asked is dialled a day back",
+            [ESPNDateBackURL(dated) absoluteString],
+            @"http://www.espn.com/allsports/scorecenter/v3/events"
+             "?sport=nba&date=20261222&lang=en&timeOffset=480");
+        expect(@"a date at the year's start goes to the day before",
+            [ESPNDateBackURL([NSURL URLWithString:
+                @"http://www.espn.com/allsports/scorecenter/v3/events"
+                 "?sport=nba&date=20260101&lang=en&timeOffset=480"]) absoluteString],
+            @"http://www.espn.com/allsports/scorecenter/v3/events"
+             "?sport=nba&date=20251231&lang=en&timeOffset=480");
+        expect(@"a request with no date is left alone",
+            [ESPNDateBackURL([NSURL URLWithString:
+                @"http://www.espn.com/allsports/scorecenter/v3/events"
+                 "?sport=nba&lang=en&timeOffset=480"]) absoluteString],
+            @"http://www.espn.com/allsports/scorecenter/v3/events"
+             "?sport=nba&lang=en&timeOffset=480");
 
         // Every board answers its own category: the app's group is ESPN's league
         // id, so a college board or a soccer board is not the one nearest it.

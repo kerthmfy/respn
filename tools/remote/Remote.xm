@@ -549,9 +549,36 @@ static void RunCommand(NSString *line, NSMutableString *out) {
         CGPoint p = CGPointMake([[parts objectAtIndex:1] floatValue],
                                 [[parts objectAtIndex:2] floatValue]);
         UIView *hit = [w hitTest:p withEvent:nil];
-        Append(out, @"hit %@ at %.0f,%.0f", hit ? NSStringFromClass([hit class]) : @"nil", p.x, p.y);
-        if (hit && !ActivateView(hit, out) && !FireTapGesture(hit, out))
-            Append(out, @"nothing activatable there");
+        // Which day's label is under the point: the tap's own hit is a cell's
+        // content view, and the day is the text of its cell.
+        NSString *under = nil;
+        for (UIView *v = hit; v && !under; v = [v superview]) {
+            if ([v isKindOfClass:[UITableViewCell class]]) under = [[(UITableViewCell *)v textLabel] text];
+            for (UIView *sub in [v subviews])
+                if (!under) under = ViewText(sub);
+        }
+        Append(out, @"hit %@ at %.0f,%.0f text \"%@\"", hit ? NSStringFromClass([hit class]) : @"nil",
+               p.x, p.y, under ?: @"");
+
+        if (hit && !ActivateView(hit, out)) {
+            // The date strip is a grid of its own cells: a tap selects the
+            // day's cell through the table's delegate.
+            UITableView *table = nil;
+            UIView *cell = nil;
+            for (UIView *v = hit; v && !table; v = [v superview]) {
+                if ([v isKindOfClass:[UITableViewCell class]] && !cell) cell = v;
+                if ([v isKindOfClass:[UITableView class]]) table = (UITableView *)v;
+            }
+            if (table && cell) {
+                NSIndexPath *ip = [table indexPathForCell:(UITableViewCell *)cell];
+                id<UITableViewDelegate> d = [table delegate];
+                Append(out, @"tap cell %@", ip);
+                if ([d respondsToSelector:@selector(tableView:didSelectRowAtIndexPath:)])
+                    [d tableView:table didSelectRowAtIndexPath:ip];
+            } else if (!FireTapGesture(hit, out)) {
+                Append(out, @"nothing activatable there");
+            }
+        }
         return;
     }
     if ([cmd isEqualToString:@"menu"]) {

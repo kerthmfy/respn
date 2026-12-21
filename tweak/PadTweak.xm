@@ -135,15 +135,8 @@ static double PadPanelWidth(void) {
     }
     // The Home row of the drawer asks for the myESPN panel, which a signed-out
     // app has nothing to draw in, so the default sport's board is dialled there.
-    // Which day the day asked is: one day back east of UTC for ESPN's own day,
-    // and two when Settings says the day follows this device.
-    NSInteger days = 1;
-    if ([ESPNDayFollow() isEqualToString:@"device"]) {
-        NSString *offset = ESPNQueryValue(url, @"timeOffset");
-        if ([offset length] && [offset integerValue] > 0) days = 2;
-    }
-    self.candidates = ESPNCandidatesForURLPreferringBy(
-        url, ESPNIsHomeFeedURL(url) ? ESPNDefaultSport() : nil, days);
+    self.candidates = ESPNCandidatesForURLPreferring(
+        url, ESPNIsHomeFeedURL(url) ? ESPNDefaultSport() : nil);
     if ([self.candidates count] == 0) {
         [self dial:url];
         return;

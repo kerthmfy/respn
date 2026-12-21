@@ -328,15 +328,39 @@ label DEC 21 asked `date=20261222` for the board and the events, the tweak
 dialled `20261221` (20 609 B, ten events with `gameDate 2026-12-22`), and the
 strip lit DEC 21 with that day's games drawn.
 
-## "Days follow": the device's own day, 1.11.10
+## "Days follow": the device's own day, 1.11.10 (setting removed, 1.11.14)
 
-Settings > RE-SPN has a picker now: **Days follow** -- "ESPN's day (US)" (the
+Settings > RE-SPN had a picker, **Days follow** -- "ESPN's day (US)" (the
 default) or "This device's day", kept in the store under `dayFollow`. The
-device's day dials the events date two days back east of UTC instead of one, so
-a label's games are the ones played on that day where the phone is. Measured on
+device's day dialled the events date two days back east of UTC instead of one, so
+a label's games were the ones played on that day where the phone is. Measured on
 the iPhone on 2026-12-22: tapping the DEC 21 label with the device's day dialled
 `date=20261220`, whose ten events are 04:00-11:00 on Dec 21 in PHT, and the
 strip lit DEC 21.
+
+It was removed: the strip lit a day behind whatever was asked, so no shift of
+the request made the lit day the day tapped, and the setting changed nothing
+you could see.
+
+## The strip's light is the day tapped, 1.11.14
+
+The wrong day was in the answers, not the request. The app lights the label a
+day behind the board's `subNav.current`, and it asks the events for the board's
+own day (its `subNav.current` day). So the tweak dials the board's date a day
+back (`ESPNDateBackURL`: ESPN's `date` is a US day, so a day's games are the
+ones it answers for the day before) and moves the board's `subNav.current` two
+days on (`ESPNDashboardWithLocalDay`), so the app lights the label tapped. A
+board with no date asked -- the app's default, ESPN's US today -- is moved the
+same two days, so it lights today. The events are left as dialled: they are
+asked for the board's day, which is that day's games already.
+
+Measured on the iPhone on 2026-12-22 (PHT): tapping DEC 23 asked the board
+`date=20261223`, dialled `20261222`; the app then asked the events
+`date=20261222`, which is left alone; the strip lit DEC 23 and drew 12/23 -
+8:00 AM TOR - WSH, 9:00 AM DET - OKC, 11:30 AM DAL - GS. Tapping DEC 22 drew
+today's games (SAC - ORL, PHI - CHA, NY - CLE ...), the same as the board the
+app opens on, and the strip lit DEC 22 on launch. Tapping DEC 20 lit DEC 20 and
+drew that day's finals (POR 119 - CHA 108, ORL 91 - ATL 99 ...).
 
 ## Next steps
 

@@ -553,6 +553,9 @@ static void ESPNStripAdBandSoon(void) {
 @property (nonatomic, assign) long long bytes;
 // Only for the Home route: its body has to be read before it can be answered.
 @property (nonatomic, assign) BOOL contentProbe;
+// A board's day: its subNav.current is the day the strip lights, so it is
+// re-dated for the phone's day (ESPNDashboardWithLocalDay).
+@property (nonatomic, assign) BOOL dayMode;
 // STATS on the game screen: the body we read is the site API's summary JSON and
 // what goes back to the app is HTML we build from it.
 @property (nonatomic, assign) BOOL boxScoreMode;
@@ -664,20 +667,36 @@ static void ESPNStripAdBandSoon(void) {
     self.videosListMode = ESPNIsVideosListURL([request URL]);
     self.contentProbe = ESPNIsTopSlugURL([request URL]) || self.headlinesMode ||
                         self.videosListMode || self.standingsMode;
+    BOOL dateBack = NO;
+    {
+        NSURL *askedURL = [request URL];
+        NSString *offset = ESPNQueryValue(askedURL, @"timeOffset");
+        NSString *date = ESPNQueryValue(askedURL, @"date");
+        BOOL localDay = ([offset length] && [offset integerValue] > 0 &&
+                         [[askedURL query] rangeOfString:@"update"].location == NSNotFound);
+        BOOL board = ([[askedURL path] rangeOfString:@"/dashboard"].location != NSNotFound);
+        // The board's subNav is the day the strip lights, and the app lights a
+        // day behind it: every board is re-dated here, a dated day or not, so
+        // the day lit is the day where the phone is (ESPNDashboardWithLocalDay).
+        self.dayMode = localDay && board;
+        // A date asked is the phone's day, and ESPN answers for its own (US)
+        // day: the board's date is dialled a day back (ESPNDateBackURL), so
+        // the label's games are the ones played on its day. The events are
+        // asked with the board's own subNav day, which is that one already.
+        dateBack = localDay && [date length] && board;
+    }
     // The Home row of the drawer asks for the myESPN panel, which a signed-out
     // app has nothing to draw in, so the default sport's board is dialled there.
     NSString *preferred = nil;
     if (ESPNIsHomeFeedURL([request URL])) preferred = ESPNDefaultSport();
     else if (self.contentProbe)
         preferred = ESPNCachedTopLeague(ESPNTopRouteKey([request URL]));
-    // Which day the day asked is: one day back east of UTC for ESPN's own day,
-    // and two when Settings says the day follows this device.
-    NSInteger days = 1;
-    if ([ESPNDayFollow() isEqualToString:@"device"]) {
-        NSString *offset = ESPNQueryValue([request URL], @"timeOffset");
-        if ([offset length] && [offset integerValue] > 0) days = 2;
+    self.candidates = ESPNCandidatesForURLPreferring([request URL], preferred);
+    if (dateBack && [self.candidates count]) {
+        NSMutableArray *back = [NSMutableArray arrayWithCapacity:[self.candidates count]];
+        for (NSURL *candidate in self.candidates) [back addObject:ESPNDateBackURL(candidate)];
+        self.candidates = back;
     }
-    self.candidates = ESPNCandidatesForURLPreferringBy([request URL], preferred, days);
     if ([self.candidates count] == 0) {
         [self dial:[request URL]];
         return;
@@ -707,7 +726,7 @@ static void ESPNStripAdBandSoon(void) {
     self.bytes = 0;
     self.pendingStatus = 0;
     self.pendingHeaders = nil;
-    self.probeBuffer = self.contentProbe ? [NSMutableData data] : nil;
+    self.probeBuffer = (self.contentProbe || self.dayMode) ? [NSMutableData data] : nil;
     self.connection = [NSURLConnection connectionWithRequest:copy delegate:self];
 }
 
@@ -966,7 +985,7 @@ static NSData *ESPNVideosPayload(NSData *clips, NSString *refreshURL) {
     [headers removeObjectForKey:@"Content-Encoding"];
     [headers removeObjectForKey:@"Content-Length"];
     [headers removeObjectForKey:@"Transfer-Encoding"];
-    if (self.contentProbe) {
+    if (self.contentProbe || self.dayMode) {
         // Hold the answer until the body has been read: the app must not be
         // shown a 200 that turns out to be an empty board.
         self.pendingStatus = (status ? status : 200);
@@ -984,7 +1003,7 @@ static NSData *ESPNVideosPayload(NSData *clips, NSString *refreshURL) {
 
 - (void)connection:(NSURLConnection *)connection didReceiveData:(NSData *)data {
     self.bytes += (long long)[data length];
-    if (self.contentProbe) { [self.probeBuffer appendData:data]; return; }
+    if (self.contentProbe || self.dayMode) { [self.probeBuffer appendData:data]; return; }
     [self.client URLProtocol:self didLoadData:data];
 }
 
@@ -1023,6 +1042,34 @@ didReceiveAuthenticationChallenge:(NSURLAuthenticationChallenge *)challenge {
 }
 
 - (void)connectionDidFinishLoading:(NSURLConnection *)connection {
+    // The board's `subNav.current` is the day the strip lights, and the app
+    // lights a day behind it: it is moved two days on, so the day lit is the
+    // phone's day -- the label tapped, or today for a board with no date asked.
+    if (self.dayMode) {
+        NSDictionary *headers = self.pendingHeaders ? self.pendingHeaders : [NSDictionary dictionary];
+        NSHTTPURLResponse *clean =
+            [[NSHTTPURLResponse alloc] initWithURL:[[self request] URL]
+                                        statusCode:(self.pendingStatus ? self.pendingStatus : 200)
+                                       HTTPVersion:@"HTTP/1.1"
+                                      headerFields:headers];
+        [self.client URLProtocol:self didReceiveResponse:clean
+              cacheStoragePolicy:NSURLCacheStorageAllowed];
+        NSString *offset = ESPNQueryValue([[self request] URL], @"timeOffset");
+        NSInteger minutes = [offset length] ? [offset integerValue] : 0;
+        NSData *payload = ESPNDashboardWithLocalDay(self.probeBuffer, minutes);
+        if ([payload length]) [self.client URLProtocol:self didLoadData:payload];
+        [self.client URLProtocolDidFinishLoading:self];
+        NSString *dialed = nil;
+        if (self.candidateIndex < [self.candidates count])
+            dialed = [[self.candidates objectAtIndex:self.candidateIndex] absoluteString];
+        ESPNLog(@"day", [[[self request] URL] absoluteString], dialed,
+                (self.pendingStatus ? self.pendingStatus : 200),
+                (long long)[payload length],
+                ([NSDate timeIntervalSinceReferenceDate] - self.startedAt) * 1000.0,
+                NO, 1);
+        self.connection = nil;
+        return;
+    }
     // RECAP / STATS: the summary JSON is not what the web view asked for, so
     // build the page here and hand that over instead.
     if (self.boxScoreMode || self.recapMode || self.standingsMode ||

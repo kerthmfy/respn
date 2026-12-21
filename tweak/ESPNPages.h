@@ -404,6 +404,47 @@ static NSArray *ESPNRevivableButtons(NSArray *buttons) {
     return ([kept count] == total) ? buttons : kept;
 }
 
+// A date tapped is a day where the phone is, and ESPN's `date` is a US day: its
+// games carry `gameDate` at 00:00Z of the next UTC day, so east of UTC they
+// fall on the day after the date asked (measured on the iPhone on 2026-12-22:
+// tapping the label DEC 23 asked date=20261223 and its games carry gameDate
+// 2026-12-24T00:00Z, 08:00 on Dec 24 in PHT). The date asked is moved back a
+// day before it is dialled (ESPNDateBackURL), and the games come back as the
+// ones played on the day the label names, at the hour they are played there.
+
+// The board's `subNav.current` is the day the app lights, and the app lights a
+// day behind it: measured on the iPhone on 2026-12-22, a board whose subNav
+// read 2026-12-22T08:00:00Z lit DEC 21, and one reading 2026-12-23T08:00:00Z
+// lit DEC 22. The board dialled is the day before the label tapped, so two days
+// on, the day lit is the label tapped:
+//
+//   board of date=20261222 (subNav 2026-12-22T08:00:00Z) -> 2026-12-24T08:00:00Z
+//   board with no date asked (ESPN's US today)           -> that day + two
+//
+// so the strip's labels are the phone's days, and its default lights today.
+static NSData *ESPNDashboardWithLocalDay(NSData *dashboard, NSInteger timeOffset) {
+    if (![dashboard length] || timeOffset <= 0) return dashboard;
+    id root = [NSJSONSerialization JSONObjectWithData:dashboard
+                                            options:NSJSONReadingMutableContainers
+                                              error:NULL];
+    NSDictionary *board = ESPNDictValue(root, @"dashboard");
+    NSMutableDictionary *subNav = (NSMutableDictionary *)ESPNDictValue(board, @"subNav");
+    if (![subNav isKindOfClass:[NSMutableDictionary class]]) return dashboard;
+    NSString *current = ESPNStringValue(subNav, @"current");
+    if (![current length]) return dashboard;
+    NSDateFormatter *formatter = [[NSDateFormatter alloc] init];
+    [formatter setDateFormat:@"yyyy-MM-dd'T'HH:mm:ss'Z'"];
+    [formatter setTimeZone:[NSTimeZone timeZoneWithAbbreviation:@"UTC"]];
+    NSDate *day = [formatter dateFromString:current];
+    if (!day) return dashboard;
+    NSString *text = [formatter stringFromDate:
+        [day dateByAddingTimeInterval:2 * 86400.0]];
+    if (![text length]) return dashboard;
+    [subNav setObject:text forKey:@"current"];
+    NSData *out = [NSJSONSerialization dataWithJSONObject:root options:0 error:NULL];
+    return [out length] ? out : dashboard;
+}
+
 // The iPad's board is its payload's sections side by side (SCORES, VIDEOS,
 // HEADLINES, STANDINGS), and the STANDINGS panel is a `webview` section whose
 // `url` is the board's own standings route. The app's own payload carries it

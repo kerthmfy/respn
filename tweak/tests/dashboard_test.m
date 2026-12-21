@@ -150,6 +150,24 @@ int main(void) {
     NSData *untouched = ESPNDashboardWithHeadlines(scores, news, clips, @"nba", YES);
     expect([untouched isEqualToData:scores], @"a scores section is left alone");
 
+    // The board's subNav.current is the day the app lights, and the app lights
+    // a day behind it: on the iPhone on 2026-12-22, a board reading
+    // 2026-12-22T08:00:00Z lit DEC 21, and one reading 2026-12-23T08:00:00Z lit
+    // DEC 22. The board dialled is the day before the label tapped, so it is
+    // moved two days on and the day lit is the label tapped.
+    NSString *dayBoard =
+        @"{\"dashboard\":{\"subNav\":{\"current\":\"2026-12-22T08:00:00Z\","
+         "\"minYear\":\"1994\",\"maxYear\":2027,\"type\":\"day\"},"
+         "\"sections\":[]}}";
+    NSData *boardData = [dayBoard dataUsingEncoding:NSUTF8StringEncoding];
+    NSData *lit = ESPNDashboardWithLocalDay(boardData, 480);
+    id litRoot = [NSJSONSerialization JSONObjectWithData:lit options:0 error:NULL];
+    expect([[ESPNStringValue(ESPNDictValue(ESPNDictValue(litRoot, @"dashboard"), @"subNav"),
+                              @"current") copy] isEqualToString:@"2026-12-24T08:00:00Z"],
+           @"the board's day is moved two days on");
+    expect([ESPNDashboardWithLocalDay(boardData, -300) isEqualToData:boardData],
+           @"west of UTC the board's day is left alone");
+
     // The iPad's board is its payload's sections side by side, and STANDINGS is
     // a `webview` section whose url is the board's own standings route. The
     // app's payload carries it for most boards and leaves it out for others
@@ -158,10 +176,10 @@ int main(void) {
         [@"{\"dashboard\":{\"header\":\"NCAAF FBS (D1-A)\",\"sections\":["
          "{\"type\":\"events\",\"header\":\"Scores\"}]}}"
          dataUsingEncoding:NSUTF8StringEncoding] options:0 error:NULL];
-    NSData *boardData = [NSJSONSerialization dataWithJSONObject:bare options:0 error:NULL];
-    NSData *withStandings = ESPNDashboardWithStandings(boardData, @"sport=ncf&groupId=80");
-    id root = [NSJSONSerialization JSONObjectWithData:withStandings options:0 error:NULL];
-    NSArray *lifted = ESPNArrayValue(ESPNDictValue(root, @"dashboard"), @"sections");
+    NSData *bareData = [NSJSONSerialization dataWithJSONObject:bare options:0 error:NULL];
+    NSData *withStandings = ESPNDashboardWithStandings(bareData, @"sport=ncf&groupId=80");
+    id standingsRoot = [NSJSONSerialization JSONObjectWithData:withStandings options:0 error:NULL];
+    NSArray *lifted = ESPNArrayValue(ESPNDictValue(standingsRoot, @"dashboard"), @"sections");
     expect([lifted count] == 2, @"a board without a standings panel gets one");
     if ([lifted count] == 2) {
         NSDictionary *panel = [lifted objectAtIndex:1];

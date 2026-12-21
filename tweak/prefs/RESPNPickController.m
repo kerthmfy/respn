@@ -38,14 +38,6 @@
                             [self titleForSeconds:[seconds doubleValue]], @"title",
                             nil]];
         }
-    } else if ([key isEqualToString:@"dayFollow"]) {
-        for (NSDictionary *entry in ESPNDayFollowChoices()) {
-            NSString *value = [entry objectForKey:@"value"];
-            NSString *title = [entry objectForKey:@"title"];
-            if (![value length] || ![title length]) continue;
-            [out addObject:[NSDictionary dictionaryWithObjectsAndKeys:
-                            value, @"value", title, @"title", nil]];
-        }
     } else if ([key isEqualToString:@"defaultSport"]) {
         for (NSDictionary *entry in ESPNLeagues()) {
             NSString *slug = [entry objectForKey:@"slug"];
@@ -61,8 +53,6 @@
 - (NSString *)chosen {
     if ([[self choiceKey] isEqualToString:@"checkInterval"])
         return [NSString stringWithFormat:@"%.0f", ESPNCheckInterval()];
-    if ([[self choiceKey] isEqualToString:@"dayFollow"])
-        return ESPNDayFollow();
     return ESPNDefaultSport();
 }
 
@@ -70,18 +60,11 @@
     if (![value isKindOfClass:[NSString class]] || ![value length]) return;
     if ([[self choiceKey] isEqualToString:@"checkInterval"])
         ESPNSetCheckInterval([value doubleValue]);
-    else if ([[self choiceKey] isEqualToString:@"dayFollow"])
-        ESPNSetDayFollow(value);
     else
         ESPNSetDefaultSport(value);
 }
 
 - (NSString *)footerText {
-    if ([[self choiceKey] isEqualToString:@"dayFollow"])
-        return @"Which day the date strip follows. ESPN's day is a US day, so east "
-                "of UTC its games fall on the day after the label and a day tapped "
-                "is asked a day late. This device's day asks one day further back, "
-                "so a label's games are those played on that day where the phone is.";
     if ([[self choiceKey] isEqualToString:@"checkInterval"])
         return @"How often RE-SPN checks ESPN while ScoreCenter is open. A game in "
                 "progress is checked more than once, so its final score is seen soon "

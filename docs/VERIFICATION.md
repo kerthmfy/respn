@@ -350,11 +350,11 @@ and the response's games carry `gameDate N+1` -- the day the label names, lit
 and drawn. Tapping the previous day asked `date=20261220` and the tweak dialled
 `20261219` (6 943 B), and the strip lit DEC 20.
 
-## 14. "Days follow" -- the device's day (1.11.10)
+## 14. "Days follow" -- the device's day (1.11.10, removed in 1.11.12)
 
-Settings > RE-SPN has a new picker, **Days follow**: "ESPN's day (US)" (the
-default, what 1.11.9 does) or "This device's day". The store keeps it under
-`dayFollow` (`espn` or `device`), read by both dylibs.
+Settings > RE-SPN had a picker, **Days follow**: "ESPN's day (US)" (the default,
+what 1.11.9 does) or "This device's day". The store kept it under `dayFollow`
+(`espn` or `device`), read by both dylibs.
 
 - `espn`: the events date is moved one day back east of UTC (a day tapped is
   answered a day late because ESPN's day is a US day).
@@ -367,3 +367,35 @@ and the events for `date=20261222`, which was dialled **`date=20261220`**
 (17 023 B). The `date=20261220` response is ten events, all with `gameDate`
 between 2026-12-20T20:00Z and 2026-12-21T03:00Z -- 04:00 to 11:00 on Dec 21 in
 PHT, the day of the label tapped -- and the strip lit DEC 21.
+
+The setting was removed in 1.11.12/1.11.13 (the request is no longer shifted),
+because the strip lit a day behind whatever was asked, so no shift of the
+request could make the lit day the day tapped.
+
+## 15. The strip's light is the day tapped (1.11.14)
+
+The wrong day was in the answers, not the request: the app lights the label a
+day behind the board's `subNav.current`, and it asks the events for the board's
+own day. The tweak now dials the board's date a day back (`ESPNDateBackURL`) --
+ESPN's `date` is a US day, so a day's games are the ones it answers for the day
+before -- and moves the board's `subNav.current` two days on
+(`ESPNDashboardWithLocalDay`), so the app lights the label tapped. A board with
+no date asked (the app's default, ESPN's US today) is moved the same two days,
+so it lights today. The events are left as dialled: they are asked for the day
+the board's subNav carries, which is that day's games already.
+
+Measured on the iPhone on 2026-12-22 (PHT, timeOffset=480), every tap through
+the remote on the cell's own label:
+
+| tapped | board asked | board dialled | events asked | lit | drawn |
+|---|---|---|---|---|---|
+| (launch, no date) | `v3/dashboard?sport=nba` | same | (no date) | DEC 22 | 8:00 AM KINGS - MAGIC, 76ERS - HORNETS, KNICKS |
+| DEC 20 | 20261220 | 20261219 | 20261219 | DEC 20 | Final: POR 119 - CHA 108, ORL 91 - ATL 99, CHI 107 - DAL 128, LAL 114 - DEN 106 |
+| DEC 21 | 20261221 | 20261220 | 20261220 (17 023 B) | DEC 21 | Final: WSH 102 - BKN 105, HOU 106 - TOR 108, PHX 105 - MEM 96, UTAH 115 - CLE 119, SAC 107 - MIA 119, OKC 120 - ATL 110 |
+| DEC 22 | 20261222 | 20261221 | 20261221 | DEC 22 | 8:00 AM SAC - ORL, PHI - CHA, NY - CLE, 8:30 AM POR - BKN, CHI - MIA, 9:00 AM MIL - SA (today's games, as the default board draws them) |
+| DEC 23 | 20261223 | 20261222 | 20261222 | DEC 23 | 12/23 - 8:00 AM TOR - WSH, 9:00 AM DET - OKC, 11:30 AM DAL - GS |
+
+`date=20261222`'s games carry `gameDate 2026-12-23T00:00:00Z`, 08:00 on Dec 23
+in PHT: the label DEC 23's own day, at the hour it is played there. The board
+of `date=20261222` carries `subNav.current 2026-12-22T08:00:00Z`; two days on,
+it reads 2026-12-24T08:00:00Z, and the strip lit DEC 23.

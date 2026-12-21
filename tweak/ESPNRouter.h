@@ -156,49 +156,35 @@ static NSString *ESPNQuerySuffix(NSURL *url) {
     return [q length] ? [@"?" stringByAppendingString:q] : @"";
 }
 
-// A `date=YYYYMMDD` query is ESPN's own day, and the games it answers carry
-// `gameDate` at 00:00Z of the next UTC day, so east of UTC the day tapped is
-// answered a day late: measured on the iPhone on 2026-12-21 (timeOffset=480),
-// tapping DEC 18 asked date=20261218 and the games came back with gameDate
-// 2026-12-19T00:00Z, so the app's strip lit DEC 19. The day asked is moved
-// back a day there, so the games land on the day tapped. A refresh (`update` or
-// `scope=current`) already carries the shifted date and is left alone.
-static NSString *ESPNDateShiftedSuffix(NSURL *url, NSInteger days) {
-    NSString *q = [url query];
-    if (![q length]) return @"";
-    // Only the events list answers a date's games; the board's own date is
-    // what the app then asks the events with, so shifting the board too would
-    // shift the day twice (measured on the iPhone on 2026-12-21: tapping
-    // NOV 24 asked the board for 20261124, the tweak dialled 20261123, and
-    // the app then asked events for 20261123, which was dialled 20261122).
-    if ([[url path] rangeOfString:@"/events"].location == NSNotFound)
-        return ESPNQuerySuffix(url);
-    if ([q rangeOfString:@"date="].location == NSNotFound) return ESPNQuerySuffix(url);
-    if ([q rangeOfString:@"update"].location != NSNotFound ||
-        [q rangeOfString:@"scope=current"].location != NSNotFound)
-        return ESPNQuerySuffix(url);
-    NSInteger offset = 0;
-    NSString *t = ESPNQueryValue(url, @"timeOffset");
-    if ([t length]) offset = [t integerValue];
-    if (offset <= 0 || days <= 0) return ESPNQuerySuffix(url);
-
+// A day tapped is the day where the phone is, and ESPN's `date` is a US day: its
+// games carry `gameDate` at 00:00Z of the next UTC day, so east of UTC they
+// fall on the local day after the date asked (measured on the iPhone on
+// 2026-12-22: the label DEC 23 asked date=20261223 and its games carry
+// 2026-12-24T00:00Z, 08:00 on Dec 24 in PHT). The date asked is moved back a
+// day before it is dialled, so the label's games are the ones played on its day.
+static NSURL *ESPNDateBackURL(NSURL *url) {
+    NSString *date = ESPNQueryValue(url, @"date");
+    if ([date length] != 8) return url;
     NSDateFormatter *formatter = [[NSDateFormatter alloc] init];
     [formatter setDateFormat:@"yyyyMMdd"];
     [formatter setTimeZone:[NSTimeZone timeZoneWithAbbreviation:@"UTC"]];
+    NSDate *day = [formatter dateFromString:date];
+    if (!day) return url;
+    NSString *back = [formatter stringFromDate:[day dateByAddingTimeInterval:-86400.0]];
+    if ([back length] != 8 || [back isEqualToString:date]) return url;
     NSMutableArray *pairs = [NSMutableArray array];
-    for (NSString *pair in [q componentsSeparatedByString:@"&"]) {
-        if ([pair hasPrefix:@"date="] && [pair length] == 13) {
-            NSDate *day = [formatter dateFromString:[pair substringFromIndex:5]];
-            if (day) {
-                NSDate *before = [day dateByAddingTimeInterval:-86400.0 * (double)days];
-                [pairs addObject:[@"date=" stringByAppendingString:
-                                   [formatter stringFromDate:before]]];
-                continue;
-            }
-        }
-        [pairs addObject:pair];
+    for (NSString *pair in [[url query] componentsSeparatedByString:@"&"]) {
+        if ([pair hasPrefix:@"date="])
+            [pairs addObject:[@"date=" stringByAppendingString:back]];
+        else if ([pair length])
+            [pairs addObject:pair];
     }
-    return [@"?" stringByAppendingString:[pairs componentsJoinedByString:@"&"]];
+    NSMutableString *out = [NSMutableString stringWithFormat:@"%@://%@",
+                            [url scheme], [url host]];
+    if ([[url path] length]) [out appendString:[url path]];
+    if ([pairs count]) [out appendFormat:@"?%@", [pairs componentsJoinedByString:@"&"]];
+    NSURL *shifted = [NSURL URLWithString:out];
+    return shifted ? shifted : url;
 }
 
 // --- headlines ------------------------------------------------------------
@@ -415,8 +401,7 @@ static BOOL ESPNTopCacheValid(double cachedAt, double now, double ttl) {
 // Home walk starts there instead of at the dead slug, and the rest of the
 // leagues stay behind it as the fallback: a cached league that has gone quiet
 // degrades to the full walk rather than to nothing.
-static NSArray *ESPNCandidatesForURLPreferringBy(NSURL *url, NSString *preferredLeague,
-                                                NSInteger days) {
+static NSArray *ESPNCandidatesForURLPreferring(NSURL *url, NSString *preferredLeague) {
     // An image is not a route: it is asked for over http, where the CDN answers.
     if (ESPNIsImageURL(url)) {
         NSURL *plain = ESPNPlainImageURL(url);
@@ -427,7 +412,7 @@ static NSArray *ESPNCandidatesForURLPreferringBy(NSURL *url, NSString *preferred
 
     NSString *path = [url path];
     if ([path length] == 0) path = @"/";
-    NSString *suffix = ESPNDateShiftedSuffix(url, days);
+    NSString *suffix = ESPNQuerySuffix(url);
     NSMutableArray *out = [NSMutableArray arrayWithCapacity:2];
 
     // Headlines: the frozen v3 route is replaced by the live news list for the
@@ -524,16 +509,11 @@ static NSArray *ESPNCandidatesForURLPreferringBy(NSURL *url, NSString *preferred
     return out;
 }
 
-// A day tapped is shifted one day back east of UTC (see ESPNDateShiftedSuffix).
-static inline NSArray *ESPNCandidatesForURLPreferring(NSURL *url, NSString *preferredLeague) {
-    return ESPNCandidatesForURLPreferringBy(url, preferredLeague, 1);
-}
-
 // The no-state entry point: a full walk, starting at the dead slug. Only the
 // test uses it now (the tweak always passes its cache), so it must be inline to
 // stay warn-free under -Werror in the tweak build.
 static inline NSArray *ESPNCandidatesForURL(NSURL *url) {
-    return ESPNCandidatesForURLPreferringBy(url, nil, 1);
+    return ESPNCandidatesForURLPreferring(url, nil);
 }
 
 #pragma mark - the mobile box score
