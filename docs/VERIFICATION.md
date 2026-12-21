@@ -330,3 +330,22 @@ exactly once.
 Measured on the iPhone after 1.11.9: the app relaunched, but no date was tapped
 in the shot I took after it, so the last check on the device is open -- tap a day
 and the log should read board date=N, events date=N, dialled N-1.
+
+## 13. Tapping a day keeps that day lit (1.11.9, controlled test)
+
+Measured on the iPhone on 2026-12-22 with 1.11.9, tapping the label the strip
+showed as **DEC 21** (its origin 235,84 on a 320x480 screen):
+
+    ask  BOARD  date=20261222 -> dialled 20261222
+    ask  EVENTS date=20261222 -> dialled 20261221   (200, 20 609 B)
+
+and the label lit afterwards was **DEC 21** -- the one tapped -- with its board
+drawn: upcoming 8:00 AM games, SAC 4-23 - ORL 14-13, PHI 19-9 - CHA 9-18,
+NY 15-13 - CLE 12-17, 8:30 AM POR 17-11 - BKN 10-18, CHI 12-16 - MIA 19-9,
+9:00 AM MIL 5-25 - SA 24-6. The `date=20261221` response is ten events, all
+with `gameDate 2026-12-22`.
+
+So the app's label "DEC N" is asked as `date=N+1`, the tweak dials `N` (once),
+and the response's games carry `gameDate N+1` -- the day the label names, lit
+and drawn. Tapping the previous day asked `date=20261220` and the tweak dialled
+`20261219` (6 943 B), and the strip lit DEC 20.

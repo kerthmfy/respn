@@ -323,8 +323,10 @@ The events request carries the date the board answered with (its
 `subNav.current`), so shifting the board as well shifted the day twice: tapping
 NOV 24 asked the events for NOV 23 and the tweak dialled NOV 22. Only `/v3/events`
 is shifted now, and a day tapped is asked the events for that day and dialled a
-day back once. The device relaunched with 1.11.9 but no date was tapped after it,
-so that last check is open.
+day back once. The controlled tap on the device (iPhone, 2026-12-22) settled it: tapping the
+label DEC 21 asked `date=20261222` for the board and the events, the tweak
+dialled `20261221` (20 609 B, ten events with `gameDate 2026-12-22`), and the
+strip lit DEC 21 with that day's games drawn.
 
 ## Next steps
 

@@ -700,7 +700,9 @@ static void RunCommand(NSString *line, NSMutableString *out) {
                 [v isKindOfClass:[UILabel class]]) {
                 CGFloat r = 0, g = 0, b = 0, a = 0;
                 [[(UILabel *)v textColor] getRed:&r green:&g blue:&b alpha:&a];
-                Append(out, @"date \"%@\" %.2f %.2f %.2f", text, r, g, b);
+                CGPoint origin = ScreenOrigin(v);
+                Append(out, @"date \"%@\" %.2f %.2f %.2f at %.0f,%.0f", text, r, g, b,
+                       origin.x, origin.y);
             }
             [stack addObjectsFromArray:[v subviews]];
         }
