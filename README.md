@@ -99,3 +99,8 @@ loaded only into its own.
 1. In Cydia, add the source `https://kerthmfy.github.io/repo/`.
 2. Install **RE-SPN**.
 3. Open ScoreCenter.
+
+
+## AI Disclosure
+
+Roughly 70-80% of this project were AI assisted with my own supervision and carefully reviewing each of its output. If you're against AI-made tweaks/apps then this is not for you. These were just personal projects of mine that i'd love to share with y'all :)
