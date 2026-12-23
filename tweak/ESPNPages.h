@@ -422,8 +422,9 @@ static NSArray *ESPNRevivableButtons(NSArray *buttons) {
 //   board with no date asked (ESPN's US today)           -> that day + two
 //
 // so the strip's labels are the phone's days, and its default lights today.
-static NSData *ESPNDashboardWithLocalDay(NSData *dashboard, NSInteger timeOffset) {
-    if (![dashboard length] || timeOffset <= 0) return dashboard;
+static NSData *ESPNDashboardWithLocalDay(NSData *dashboard, NSInteger timeOffset,
+                                         NSInteger days) {
+    if (![dashboard length] || timeOffset <= 0 || days <= 0) return dashboard;
     id root = [NSJSONSerialization JSONObjectWithData:dashboard
                                             options:NSJSONReadingMutableContainers
                                               error:NULL];
@@ -438,7 +439,35 @@ static NSData *ESPNDashboardWithLocalDay(NSData *dashboard, NSInteger timeOffset
     NSDate *day = [formatter dateFromString:current];
     if (!day) return dashboard;
     NSString *text = [formatter stringFromDate:
-        [day dateByAddingTimeInterval:2 * 86400.0]];
+        [day dateByAddingTimeInterval:(double)days * 86400.0]];
+    if (![text length]) return dashboard;
+    [subNav setObject:text forKey:@"current"];
+    NSData *out = [NSJSONSerialization dataWithJSONObject:root options:0 error:NULL];
+    return [out length] ? out : dashboard;
+}
+
+// The iPad's dated board carries `subNav.current` at 17:00Z -- 01:00 the next
+// day in PHT -- and the app lights that local day. Soccer's games are that
+// date's own evening (a kick-off at 15:00Z is 23:00 in PHT the same day), so
+// the light should be the date asked: `subNav.current` is moved back nine
+// hours, 08:00Z of the same day, 16:00 in PHT.
+static NSData *ESPNDashboardWithSoccerDay(NSData *dashboard) {
+    if (![dashboard length]) return dashboard;
+    id root = [NSJSONSerialization JSONObjectWithData:dashboard
+                                            options:NSJSONReadingMutableContainers
+                                              error:NULL];
+    NSDictionary *board = ESPNDictValue(root, @"dashboard");
+    NSMutableDictionary *subNav = (NSMutableDictionary *)ESPNDictValue(board, @"subNav");
+    if (![subNav isKindOfClass:[NSMutableDictionary class]]) return dashboard;
+    NSString *current = ESPNStringValue(subNav, @"current");
+    if (![current length]) return dashboard;
+    NSDateFormatter *formatter = [[NSDateFormatter alloc] init];
+    [formatter setDateFormat:@"yyyy-MM-dd'T'HH:mm:ss'Z'"];
+    [formatter setTimeZone:[NSTimeZone timeZoneWithAbbreviation:@"UTC"]];
+    NSDate *day = [formatter dateFromString:current];
+    if (!day) return dashboard;
+    NSString *text = [formatter stringFromDate:
+        [day dateByAddingTimeInterval:-9 * 3600.0]];
     if (![text length]) return dashboard;
     [subNav setObject:text forKey:@"current"];
     NSData *out = [NSJSONSerialization dataWithJSONObject:root options:0 error:NULL];

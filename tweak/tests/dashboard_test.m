@@ -160,13 +160,39 @@ int main(void) {
          "\"minYear\":\"1994\",\"maxYear\":2027,\"type\":\"day\"},"
          "\"sections\":[]}}";
     NSData *boardData = [dayBoard dataUsingEncoding:NSUTF8StringEncoding];
-    NSData *lit = ESPNDashboardWithLocalDay(boardData, 480);
+    NSData *lit = ESPNDashboardWithLocalDay(boardData, 480, 2);
     id litRoot = [NSJSONSerialization JSONObjectWithData:lit options:0 error:NULL];
     expect([[ESPNStringValue(ESPNDictValue(ESPNDictValue(litRoot, @"dashboard"), @"subNav"),
                               @"current") copy] isEqualToString:@"2026-12-24T08:00:00Z"],
            @"the board's day is moved two days on");
-    expect([ESPNDashboardWithLocalDay(boardData, -300) isEqualToData:boardData],
+    expect([ESPNDashboardWithLocalDay(boardData, -300, 2) isEqualToData:boardData],
            @"west of UTC the board's day is left alone");
+    // A soccer board's day is moved one day on: its date is the day of the
+    // game itself, so the label tapped is lit, not the day after it.
+    NSData *soccer = ESPNDashboardWithLocalDay(boardData, 480, 1);
+    id soccerRoot = [NSJSONSerialization JSONObjectWithData:soccer options:0 error:NULL];
+    expect([[ESPNStringValue(ESPNDictValue(ESPNDictValue(soccerRoot, @"dashboard"), @"subNav"),
+                              @"current") copy] isEqualToString:@"2026-12-23T08:00:00Z"],
+           @"a soccer board's day is moved one day on");
+    // The iPad's dated board reads 17:00Z (01:00 the next day in PHT), and a
+    // soccer board's date is the day of its games: nine hours back keeps the
+    // local day, 08:00Z, 16:00 in PHT.
+    NSString *lateBoard =
+        @"{\"dashboard\":{\"subNav\":{\"current\":\"2026-12-26T17:00:00Z\","
+         "\"minYear\":\"1994\",\"maxYear\":2027,\"type\":\"day\"},"
+         "\"sections\":[]}}";
+    NSData *lateData = [lateBoard dataUsingEncoding:NSUTF8StringEncoding];
+    NSData *soccerDay = ESPNDashboardWithSoccerDay(lateData);
+    id soccerDayRoot = [NSJSONSerialization JSONObjectWithData:soccerDay options:0 error:NULL];
+    expect([[ESPNStringValue(ESPNDictValue(ESPNDictValue(soccerDayRoot, @"dashboard"), @"subNav"),
+                              @"current") copy] isEqualToString:@"2026-12-26T08:00:00Z"],
+           @"the iPad's soccer board lights the date asked");
+    expect([[ESPNStringValue(ESPNDictValue(ESPNDictValue(
+                [NSJSONSerialization JSONObjectWithData:
+                    ESPNDashboardWithSoccerDay(boardData) options:0 error:NULL],
+                @"dashboard"), @"subNav"), @"current") copy]
+               isEqualToString:@"2026-12-21T23:00:00Z"],
+           @"an 08:00Z board keeps its local day nine hours back");
 
     // The iPad's board is its payload's sections side by side, and STANDINGS is
     // a `webview` section whose url is the board's own standings route. The

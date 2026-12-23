@@ -143,6 +143,15 @@ static BOOL ESPNIsTopSlugURL(NSURL *url) {
     return NO;
 }
 
+// Golf's events list: ESPN answers 503 for every golf board (measured on
+// 2026-12-23: `v3/events?sport=golf&groupId=1` 503, 7 939 B, with or without
+// a date, while the board answers 200), so an empty list is handed over
+// instead of the error page.
+static BOOL ESPNIsGolfEventsURL(NSURL *url) {
+    if ([[url path] rangeOfString:@"/events"].location == NSNotFound) return NO;
+    return [[ESPNQueryValue(url, @"sport") lowercaseString] isEqualToString:@"golf"];
+}
+
 // Which cache slot an answer belongs in: leagues that are worth reading differ
 // between the scoreboard and the headlines.
 static NSString *ESPNTopRouteKey(NSURL *url) {

@@ -87,6 +87,9 @@ static double PadPanelWidth(void) {
 @property (nonatomic, strong) NSURL *dialTarget;
 @property (nonatomic, assign) NSInteger pendingStatus;
 @property (nonatomic, strong) NSDictionary *pendingHeaders;
+// A soccer board dated east of UTC: its subNav is moved back nine hours, so
+// the strip lights the date asked (ESPNDashboardWithSoccerDay).
+@property (nonatomic, assign) BOOL soccerDay;
 @property (nonatomic, strong) NSMutableData *body;
 @end
 
@@ -144,10 +147,16 @@ static double PadPanelWidth(void) {
     {
         NSString *offset = ESPNQueryValue(url, @"timeOffset");
         NSString *date = ESPNQueryValue(url, @"date");
-        if ([offset length] && [offset integerValue] > 0 && [date length] &&
-            [[url query] rangeOfString:@"update"].location == NSNotFound &&
-            [[url path] rangeOfString:@"/dashboard"].location != NSNotFound)
-            dateBack = YES;
+        BOOL dated = ([offset length] && [offset integerValue] > 0 && [date length] &&
+                      [[url query] rangeOfString:@"update"].location == NSNotFound &&
+                      [[url path] rangeOfString:@"/dashboard"].location != NSNotFound);
+        // Soccer's `date` is the day of the game itself (a kick-off at 15:00Z
+        // is 23:00 in PHT the same day), so it is dialled as asked, and its
+        // board's subNav is moved back nine hours so the strip lights that day.
+        BOOL soccer = ([[ESPNQueryValue(url, @"sport") lowercaseString]
+                        isEqualToString:@"soccer"]);
+        dateBack = dated && !soccer;
+        self.soccerDay = dated && soccer;
     }
     // The Home row of the drawer asks for the myESPN panel, which a signed-out
     // app has nothing to draw in, so the default sport's board is dialled there.
@@ -411,6 +420,7 @@ static double PadPanelWidth(void) {
 - (void)deliverDashboard:(NSData *)dashboard headers:(NSDictionary *)headers
                   status:(NSInteger)status asked:(NSString *)asked {
     NSString *league = ESPNLeagueInURL([[self request] URL]);
+    if (self.soccerDay) dashboard = ESPNDashboardWithSoccerDay(dashboard);
     // A section refresh hands over one section, not the board: only the
     // headlines section wants the news, and only the videos section the clips.
     // A board wants both, and a scores or standings section neither (every

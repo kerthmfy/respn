@@ -556,6 +556,11 @@ static void ESPNStripAdBandSoon(void) {
 // A board's day: its subNav.current is the day the strip lights, so it is
 // re-dated for the phone's day (ESPNDashboardWithLocalDay).
 @property (nonatomic, assign) BOOL dayMode;
+// How many days the board's subNav.current is moved on: two on the league's
+// own board, one on a soccer board, whose date is the day of the game.
+@property (nonatomic, assign) NSInteger dayShift;
+// Golf's events list: ESPN answers 503, so an empty one is handed over.
+@property (nonatomic, assign) BOOL golfEventsMode;
 // STATS on the game screen: the body we read is the site API's summary JSON and
 // what goes back to the app is HTML we build from it.
 @property (nonatomic, assign) BOOL boxScoreMode;
@@ -678,13 +683,27 @@ static void ESPNStripAdBandSoon(void) {
         // The board's subNav is the day the strip lights, and the app lights a
         // day behind it: every board is re-dated here, a dated day or not, so
         // the day lit is the day where the phone is (ESPNDashboardWithLocalDay).
+        // Soccer's `date` is the day of the game itself (a kick-off at
+        // 15:00Z is 23:00 in PHT the same day), where a US league's date is
+        // a US day whose games fall on the local day after it: a soccer date
+        // is dialled as asked and its board's subNav moved one day on, not
+        // two, so the label tapped is lit and its games are that day's.
+        BOOL soccer = ([[ESPNQueryValue(askedURL, @"sport") lowercaseString]
+                        isEqualToString:@"soccer"]);
+        BOOL dated = (localDay && [date length] && board);
         self.dayMode = localDay && board;
+        self.dayShift = (dated && soccer) ? 1 : 2;
         // A date asked is the phone's day, and ESPN answers for its own (US)
         // day: the board's date is dialled a day back (ESPNDateBackURL), so
         // the label's games are the ones played on its day. The events are
         // asked with the board's own subNav day, which is that one already.
-        dateBack = localDay && [date length] && board;
+        dateBack = dated && !soccer;
     }
+    // Golf: ESPN's v3 events list answers 503 for every golf board (measured
+    // on 2026-12-23: `events?sport=golf&groupId=1` 503, 7 939 B, while the
+    // board answers 200), and the app draws its error page. An empty list is
+    // handed over instead, the one an off-season sport answers.
+    self.golfEventsMode = (ESPNIsGolfEventsURL([request URL]));
     // The Home row of the drawer asks for the myESPN panel, which a signed-out
     // app has nothing to draw in, so the default sport's board is dialled there.
     NSString *preferred = nil;
@@ -726,7 +745,8 @@ static void ESPNStripAdBandSoon(void) {
     self.bytes = 0;
     self.pendingStatus = 0;
     self.pendingHeaders = nil;
-    self.probeBuffer = (self.contentProbe || self.dayMode) ? [NSMutableData data] : nil;
+    self.probeBuffer = (self.contentProbe || self.dayMode || self.golfEventsMode)
+        ? [NSMutableData data] : nil;
     self.connection = [NSURLConnection connectionWithRequest:copy delegate:self];
 }
 
@@ -985,7 +1005,7 @@ static NSData *ESPNVideosPayload(NSData *clips, NSString *refreshURL) {
     [headers removeObjectForKey:@"Content-Encoding"];
     [headers removeObjectForKey:@"Content-Length"];
     [headers removeObjectForKey:@"Transfer-Encoding"];
-    if (self.contentProbe || self.dayMode) {
+    if (self.contentProbe || self.dayMode || self.golfEventsMode) {
         // Hold the answer until the body has been read: the app must not be
         // shown a 200 that turns out to be an empty board.
         self.pendingStatus = (status ? status : 200);
@@ -1003,7 +1023,10 @@ static NSData *ESPNVideosPayload(NSData *clips, NSString *refreshURL) {
 
 - (void)connection:(NSURLConnection *)connection didReceiveData:(NSData *)data {
     self.bytes += (long long)[data length];
-    if (self.contentProbe || self.dayMode) { [self.probeBuffer appendData:data]; return; }
+    if (self.contentProbe || self.dayMode || self.golfEventsMode) {
+        [self.probeBuffer appendData:data];
+        return;
+    }
     [self.client URLProtocol:self didLoadData:data];
 }
 
@@ -1056,7 +1079,7 @@ didReceiveAuthenticationChallenge:(NSURLAuthenticationChallenge *)challenge {
               cacheStoragePolicy:NSURLCacheStorageAllowed];
         NSString *offset = ESPNQueryValue([[self request] URL], @"timeOffset");
         NSInteger minutes = [offset length] ? [offset integerValue] : 0;
-        NSData *payload = ESPNDashboardWithLocalDay(self.probeBuffer, minutes);
+        NSData *payload = ESPNDashboardWithLocalDay(self.probeBuffer, minutes, self.dayShift);
         if ([payload length]) [self.client URLProtocol:self didLoadData:payload];
         [self.client URLProtocolDidFinishLoading:self];
         NSString *dialed = nil;
@@ -1064,6 +1087,39 @@ didReceiveAuthenticationChallenge:(NSURLAuthenticationChallenge *)challenge {
             dialed = [[self.candidates objectAtIndex:self.candidateIndex] absoluteString];
         ESPNLog(@"day", [[[self request] URL] absoluteString], dialed,
                 (self.pendingStatus ? self.pendingStatus : 200),
+                (long long)[payload length],
+                ([NSDate timeIntervalSinceReferenceDate] - self.startedAt) * 1000.0,
+                NO, 1);
+        self.connection = nil;
+        return;
+    }
+    // Golf's events list: ESPN answers 503, so an empty one (the off-season
+    // answer) is handed over instead of the error page.
+    if (self.golfEventsMode) {
+        NSInteger status = self.pendingStatus ? self.pendingStatus : 200;
+        NSData *payload = self.probeBuffer;
+        if (status >= 400 || ![payload length]) {
+            NSString *url = [[[self request] URL] absoluteString];
+            NSString *text = [NSString stringWithFormat:
+                @"{\"contents\":[],\"refresh\":{\"url\":%@}}", ESPNJSONString(url)];
+            payload = [text dataUsingEncoding:NSUTF8StringEncoding];
+            status = 200;
+        }
+        NSMutableDictionary *headers = [NSMutableDictionary dictionaryWithDictionary:
+            self.pendingHeaders ? self.pendingHeaders : [NSDictionary dictionary]];
+        [headers setObject:@"application/json" forKey:@"Content-Type"];
+        [headers setObject:[NSString stringWithFormat:@"%lu", (unsigned long)[payload length]]
+                    forKey:@"Content-Length"];
+        NSHTTPURLResponse *clean =
+            [[NSHTTPURLResponse alloc] initWithURL:[[self request] URL]
+                                        statusCode:status
+                                       HTTPVersion:@"HTTP/1.1"
+                                      headerFields:headers];
+        [self.client URLProtocol:self didReceiveResponse:clean
+              cacheStoragePolicy:NSURLCacheStorageAllowed];
+        if ([payload length]) [self.client URLProtocol:self didLoadData:payload];
+        [self.client URLProtocolDidFinishLoading:self];
+        ESPNLog(@"golf", [[[self request] URL] absoluteString], nil, status,
                 (long long)[payload length],
                 ([NSDate timeIntervalSinceReferenceDate] - self.startedAt) * 1000.0,
                 NO, 1);

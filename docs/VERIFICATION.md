@@ -468,3 +468,51 @@ so it is the same for every sport, and only day boards have either:
 
 The notice bar is gone from the app in every sport, since it was never part
 of a board.
+
+## 18. Every sport audited (1.11.16/1.11.17)
+
+Every row of the drawer was selected through the remote on both devices on
+2026-12-23 (PHT) with 1.11.15, reading the board, the events and what the
+app drew:
+
+| sport | board | events | drawn | say |
+|---|---|---|---|---|
+| MLB | 200 (1620 B) | 200 (130 B, empty) | No events scheduled | off-season |
+| NFL | 200 (11325 B) | 200 (27441 B) | Week 16: SF 31 - LAC 21, SEA 25 - PHI 17, CHI 28 - BUF 34 ... | ok |
+| NBA | 200 (1620 B) | 200 (5241 B) | Final: TOR 102 - WSH 109, DET 127 - OKC 117, DAL 128 - GS 118 | ok |
+| NHL | 200 (1620 B) | 200 (18887 B) | live: TOR 3 - DET 6, MTL 2 - CBJ 3 ... | ok |
+| PGA | 200 (7301 B) | **503** (7939 B) | "Oops! Something went wrong. Tap to retry" | **broken** |
+| NASCAR | 200 (16774 B) | 200 (141 B, empty) | No events scheduled | off-season |
+| NCAAF | 200 (10301 B) | 200 (90738 B) | bowls: 12/24 3:00 AM UL - JXST ... | ok |
+| NCAAM | 200 (1677 B) | 200 (152681 B) | CHSO 78 - IUIN 98, CCU 80 - W&M 88 ... | ok |
+| WNBA | 200 (1640 B) | 200 (131 B, empty) | No events scheduled | off-season |
+| MLS | 200 (1721 B) | 200 (145 B, empty) | No events scheduled | off-season |
+| EPL | 200 (1728 B) | 200 (145 B, empty) | No events scheduled | today has none; a date tapped was a day early |
+| LaLiga | 200 (1732 B) | 200 (145 B, empty) | No events scheduled | same |
+| Formula 1 | 200 (6174 B) | 200 (141 B, empty) | No events scheduled | off-season |
+
+The iPad (1.11.15) read the same boards: MLB, NFL (52 151 B), NBA (21 279 B),
+NHL (27 684 B), NASCAR (58 716 B), NCAAF, WNBA -- and `sport=golf&groupId=1`
+**503** there too (7 939 B). What was wrong, and is fixed:
+
+- **Golf is 503.** ESPN answers `v3/events?sport=golf&groupId=1` 503 forever
+  (7 939 B, with a date too) and `dashboard?sport=golf&groupId=1` 503 on the
+  iPad, while the phone's v3 golf board answers 200 (7 301 B). The phone hands
+  over an empty events list (`{"contents":[],"refresh":{...}}`, 134 B) when golf's
+  events fail, so the PGA board says "No events scheduled" (the 2026 season
+  ended Dec 13) instead of its error page. **The iPad's empty board crashed
+  ScoreCenterXL** (SIGSEGV in UIKit, crash logs 17:49, 17:52 and 17:57, asked
+  `dashboard?sport=golf&groupId=1` 639 B), so the iPad's golf board is left as
+  ESPN answers it in 1.11.17 and the fix is the phone's only.
+- **Soccer's date.** Both devices' `v3/events` answer nothing without a
+  `date=`, and soccer's date is the day of the game itself (a kick-off at
+  15:00Z is 23:00 in PHT the same day), where a US league's date is a US day
+  whose games fall on the local day after it. So the date-back must not apply
+  to soccer, and its board's subNav is moved one day on, not two. Measured on
+  the iPhone: tapping DEC 27 asked `date=20261227` and dialled the same (3 701 B);
+  drawn 12/27 - 10:00 PM COVENTRY - CHELSEA, 12/28 - 12:30 AM MAN UTD -
+  NOTTM FOREST, 12/28 - 3:00 AM CRYSTAL PALACE - ARSENAL, DEC 27 lit. On the
+  iPad the same tap asked and dialled `date=20261227` (20 360 B), and the
+  strip lit DEC 27 with the same games. On the iPad's dated soccer board the
+  subNav is moved back nine hours (`ESPNDashboardWithSoccerDay`), so 08:00Z of
+  the date asked, 16:00 in PHT.
