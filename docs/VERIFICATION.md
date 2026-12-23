@@ -444,3 +444,27 @@ by then), and tapping the DEC 24 label lit DEC 24 with 12/24 - 8:00 AM CLE -
 WSH, DET - ATL, CHA - ORL, 8:30 AM HOU - PHI, UTAH - NY, CHI - MIA. The
 notifier posted a final score (`Final: DAL 128, GS 118`) and queued the next
 start (`GS @ LAC`), with no bar drawn over the app.
+
+## 17. Every sport the drawer lists (1.11.15)
+
+The date handling is on the request's `date=` and on the board's own `subNav`,
+so it is the same for every sport, and only day boards have either:
+
+- A board whose `subNav` is a day (`type: "day"`, with `current`) gets both
+  corrections. Measured on the iPhone on 2026-12-23: NBA, NHL and MLB all
+  open on DEC 23 lit (each board's `subNav.current` read
+  2026-12-22T08:00:00Z before the two-day shift), and tapping DEC 24 on NHL
+  lights DEC 24 with the board asked `date=20261224` and dialled 20261223,
+  the events asked `date=20261223` (144 B -- no games that day) and DEC 23
+  (15 925 B, drawn TOR 3 - DET 6, MTL 2 - CBJ 3, BUF 2 - PIT 2, NJ 2 - NYR
+  3 ...).
+- A board whose `subNav` is a list (`type: "list"`, no `current`) has no day
+  to re-date: it is handed back untouched, and no request carries `date=`.
+  Measured on the iPhone on 2026-12-23: NFL is a week slider (`WEEK 15`,
+  `WEEK 16`, `WEEK 17`, WEEK 16 lit, its `todayButton` uri
+  `sport=nfl&week=16&season=2026&seasonType=2`), and NCAAF is the same
+  (its bowls drawn under WEDNESDAY, DECEMBER 23, 2026 with the games dated
+  12/24 - 3:00 AM UL - JXST, 6:30 AM UTSA - AF ...).
+
+The notice bar is gone from the app in every sport, since it was never part
+of a board.
