@@ -437,5 +437,10 @@ shows it as the device's own one.
 Verified on the iPad on 2026-12-23 with 1.11.15: the notifier starts
 (`favourites 3, start 1, final 1, every 300 s`), the strip lit DEC 23 on
 launch and DEC 24 after its label was tapped, with the games drawn dated 12/24.
-The iPhone was off the network for this build: 1.11.14 stays on it, and 1.11.15
-is to be installed when it is back.
+
+Verified on the iPhone on 2026-12-23 once it was back on the network: 1.11.15
+installed over 1.11.14, the strip lit DEC 23 on launch (the phone's own day
+by then), and tapping the DEC 24 label lit DEC 24 with 12/24 - 8:00 AM CLE -
+WSH, DET - ATL, CHA - ORL, 8:30 AM HOU - PHI, UTAH - NY, CHI - MIA. The
+notifier posted a final score (`Final: DAL 128, GS 118`) and queued the next
+start (`GS @ LAC`), with no bar drawn over the app.
