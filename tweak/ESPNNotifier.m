@@ -7,8 +7,6 @@
 // at the next tick without either process telling the other anything.
 
 #import <UIKit/UIKit.h>
-#import <objc/runtime.h>   // class_addMethod, for the delegate's delivery
-#import "ESPNBanner.h"   // the bar a notice is drawn as
 #import "ESPNNotifier.h"
 #import "ESPNStore.h"
 #import "ESPNNotify.h"
@@ -29,11 +27,6 @@ static NSString *sHandledKey = nil;
 static double sNextScores = 0.0;
 static double sNextSchedule = 0.0;
 static BOOL sBusy = NO;
-static BOOL sHooked = NO;
-static IMP sDelivered = NULL;
-static UIWindow *sBanner = nil;
-
-static void ESPNInstallNoticeHook(void);
 
 #pragma mark - the log
 
@@ -190,9 +183,6 @@ static NSData *ESPNFetch(NSURL *url, NSTimeInterval timeout) {
 }
 
 + (void)tick:(NSTimer *)timer {
-    // The app's delegate exists only once the app is up, and it is the one that
-    // is told about a notice that fires while the app is on screen.
-    if (!sHooked) ESPNInstallNoticeHook();
     if (!ESPNAnyAlertsEnabled() || ESPNFavouriteCount() == 0) {
         // Said once, not every five seconds: an app with nothing to watch is
         // the normal case, and the log is read over ssh.
@@ -204,15 +194,6 @@ static NSData *ESPNFetch(NSURL *url, NSTimeInterval timeout) {
         // A switch may have been turned off with starts still queued.
         if (!ESPNStartAlertsEnabled()) ESPNWithdrawAllStarts();
         return;
-    }
-
-    // A test notice from the Settings page is posted here, where the app draws
-    // its own bar: iOS hands a notice to the delegate instead of drawing it
-    // while the app is open, so one posted by Settings is never drawn there.
-    if (ESPNTestNoticeDue()) {
-        ESPNSetTestNoticeDue(NO);
-        ESPNPost(@"RE-SPN test notice: a game start reads like this.", @"test",
-                  @"test", nil);
     }
 
     double now = [NSDate timeIntervalSinceReferenceDate];
@@ -308,40 +289,3 @@ static NSData *ESPNFetch(NSURL *url, NSTimeInterval timeout) {
 }
 
 @end
-
-#pragma mark - the delegate's own delivery
-
-// A notice that fires while the app is on screen is handed here by iOS instead
-// of being drawn: it is drawn as a banner, and the device's own alert is shown
-// as it is when the app is in the background.
-static void ESPNNoticeDelivered(id self, SEL _cmd,
-                                UIApplication *app, UILocalNotification *note) {
-    if (sDelivered)
-        ((void (*)(id, SEL, UIApplication *, UILocalNotification *))sDelivered)(self, _cmd, app, note);
-    NSString *kind = [[note userInfo] objectForKey:@"respn"];
-    if (![kind length]) return;              // the app's own notice, not ours
-    NSString *body = [note alertBody];
-    ESPNNoticeLog(@"shown", body, 0);
-    ESPNShowNotice(body);
-}
-
-// The app's classes live in bundles loaded after this dylib, so this is not a
-// Logos hook: it is installed on the delegate's own class once the app is up,
-// and only on this tweak's notices.
-static void ESPNInstallNoticeHook(void) {
-    if (sHooked) return;
-    id delegate = [[UIApplication sharedApplication] delegate];
-    if (!delegate) return;
-    Class cls = [delegate class];
-    SEL sel = @selector(application:didReceiveLocalNotification:);
-    Method method = class_getInstanceMethod(cls, sel);
-    if (method) {
-        sDelivered = method_getImplementation(method);
-        if (!class_addMethod(cls, sel, (IMP)ESPNNoticeDelivered,
-                             method_getTypeEncoding(method)))
-            method_setImplementation(method, (IMP)ESPNNoticeDelivered);
-    } else {
-        class_addMethod(cls, sel, (IMP)ESPNNoticeDelivered, "v@:@@");
-    }
-    sHooked = YES;
-}

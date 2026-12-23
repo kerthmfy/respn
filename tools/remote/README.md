@@ -45,6 +45,8 @@ half second.
 | `press NEEDLE` | activate the control/cell around the first text match |
 | `tables` | visible tables: index, sections, rows per section, delegate class |
 | `row T S R` | select row R of section S in table T |
+| `dates` | the date strip's labels, each with its colour: the lit one is the app's own |
+| `tapdate NAME` | select the date strip's cell whose label is NAME, through its table's delegate |
 | `cards` | game cards on screen, each with its event uid |
 | `card N` | open game card N — the real `eventsCell:didSelectEvent:` path |
 | `tap X Y` | hit-test the window at a point and activate it (points, not pixels) |

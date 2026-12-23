@@ -9,7 +9,6 @@
 #import <Foundation/Foundation.h>
 #import "RESPNPreferences.h"
 #import "ESPNStore.h"
-#import "ESPNBanner.h"   // the bar the test notice is drawn as
 
 @interface RESPNListController : PSListController
 @end
@@ -37,9 +36,8 @@ static PSSpecifier *sFavouritesGroup = nil;
         [alerts setProperty:@"Game starts are handed to iOS, so they arrive even after "
                             "ScoreCenter is closed. Final scores are found while the app "
                             "is open. Both arrive as the device's own notifications.\n\n"
-                            "The test notice is drawn here at once, and ScoreCenter "
-                            "posts it at its next check; press Home to see it as the "
-                            "phone's own one."
+                            "The test notice is handed to iOS ten seconds from the "
+                            "tap: leave Settings to see it as the phone's own one."
                      forKey:@"footerText"];
         [list addObject:alerts];
         [list addObject:[PSSpecifier preferenceSpecifierNamed:@"Game start"
@@ -133,14 +131,18 @@ static PSSpecifier *sFavouritesGroup = nil;
 }
 
 // A test notice of this page's own, through the same API the app's alerts use.
-// ScoreCenter posts it at its next check, where its own bar is drawn: iOS hands
-// a local notification to the app delegate instead of drawing it while the app is
-// open, so one posted from here would be swallowed by Settings. The bar is also
-// drawn here at once, so the tap says what the notice will look like.
+// A notice posted while an app is on screen is handed to its delegate instead of
+// being shown, so this one is queued ten seconds out: leave Settings and it
+// arrives as the device's own one, and is kept in Notification Center.
 - (void)sendTestNotice {
-    NSString *text = @"RE-SPN test notice: a game start reads like this.";
-    ESPNSetTestNoticeDue(YES);
-    ESPNShowNotice(text);
+    UILocalNotification *note = [[UILocalNotification alloc] init];
+    note.alertBody = @"RE-SPN test notice: a game start reads like this.";
+    note.soundName = UILocalNotificationDefaultSoundName;
+    note.fireDate = [NSDate dateWithTimeIntervalSinceNow:10.0];
+    note.timeZone = [NSTimeZone defaultTimeZone];
+    note.userInfo = [NSDictionary dictionaryWithObjectsAndKeys:
+                     @"test", @"respn", @"test", @"event", nil];
+    [[UIApplication sharedApplication] scheduleLocalNotification:note];
 }
 
 #pragma mark - the mark and the credit

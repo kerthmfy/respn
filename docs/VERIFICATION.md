@@ -399,3 +399,43 @@ the remote on the cell's own label:
 in PHT: the label DEC 23's own day, at the hour it is played there. The board
 of `date=20261222` carries `subNav.current 2026-12-22T08:00:00Z`; two days on,
 it reads 2026-12-24T08:00:00Z, and the strip lit DEC 23.
+
+## 16. The iPad's strip and the notices (1.11.15)
+
+**The iPad's date strip.** ScoreCenterXL 3.1.3 asks `dashboard?sport=<league>
+&timeOffset=480` for its board, with no `date=` until a day is tapped, and that
+board is the board's only payload: its `events` section holds the games, and its
+`subNav.current` is lit by its local day, not a day behind as on the phone.
+ESPN's `date=` is a US day, so a date tapped was answered for the US day and
+the strip lit the local day after it -- measured on the iPad on 2026-12-23
+(1.11.6): tapping DEC 24 asked `date=20261224`, whose board carried
+`subNav.current 2026-12-24T17:00:00Z` (01:00 on Dec 25 in PHT) and read "No
+events scheduled", and the strip lit DEC 25.
+
+So the iPad protocol dials the board's date a day back (`ESPNDateBackURL`) for
+a board with a date asked east of UTC; an `update` refresh carries the board's
+own date (`refresh.url ...&update&fetch=dashboard:sections:0&date=20261223`)
+and is left alone. Measured on the iPad on 2026-12-23 (PHT) with 1.11.15:
+
+| tapped | board asked | board dialled | lit | drawn |
+|---|---|---|---|---|
+| (launch, no date) | (no date) | same | DEC 23 | today's games (Final: TOR 102 - WSH 109 ...) |
+| DEC 24 | 20261224 | 20261223 | DEC 24 | 12/24 - 8:00 AM CAVALIERS - WIZARDS, PISTONS - HAWKS, HORNETS - MAGIC, 8:30 AM ROCKETS - 76ERS, JAZZ - KNICKS, ..., 11:30 AM WARRIORS - CLIPPERS |
+
+The `date=20261223` board carries `gameDate 2026-12-24T00:00Z` ... `03:30Z` --
+08:00 to 11:30 on Dec 24 in PHT, the day of the label tapped -- and its
+`subNav.current` reads `2026-12-23T17:00:00Z`, 01:00 on Dec 24 in PHT.
+
+**The notices.** The bar drawn in the app is gone from both dylibs and from
+Settings (`tweak/ESPNBanner.h` is removed): a notice is the device's own, so
+iOS shows it while the app is not on screen and keeps it in Notification
+Center, and nothing is drawn over ScoreCenter. A notice that fires while the app
+is on screen is handed to its delegate and left there. "Send a test notice"
+queues its notice ten seconds out from the Settings app, so leaving Settings
+shows it as the device's own one.
+
+Verified on the iPad on 2026-12-23 with 1.11.15: the notifier starts
+(`favourites 3, start 1, final 1, every 300 s`), the strip lit DEC 23 on
+launch and DEC 24 after its label was tapped, with the games drawn dated 12/24.
+The iPhone was off the network for this build: 1.11.14 stays on it, and 1.11.15
+is to be installed when it is back.

@@ -21,8 +21,8 @@ Not affiliated with ESPN.
   panel, and the drawer's Home row opens that board too, where signed out the
   app's Home is a myESPN panel with nothing to draw. On the phone the board
   chosen in Settings is opened the same way. A day tapped in the date strip
-  lights that day and lists its games, as they are played where the phone is;
-  the board the app opens on lights today.
+  lights that day and lists its games, as they are played where you are, on
+  both the iPad and the iPhone; the board the app opens on lights today.
 - **Headlines** — ESPN's live news, on both apps, including a Headlines panel
   that refreshes when pulled.
 - **Videos** — ESPN's live clips. A tapped clip plays full screen in the
@@ -50,8 +50,8 @@ Settings › RE-SPN. On the iPad it is at the bottom of the Settings sidebar.
 - **Default sport** — the board the app opens on, out of every sport the drawer
   lists, on both the iPad and the iPhone. Left unset, the app opens on its own
   Home.
-- **Send a test notice** — draws it here at once, and asks ScoreCenter to post it
-  at its next check; open the app to see that one, or press Home.
+- **Send a test notice** — hands a notice to iOS ten seconds from the tap; leave
+  Settings to see it as the phone's own one.
 
 Favourites cover the sports ESPN lists teams for: NFL, NBA, NHL, NCAAF, NCAAM,
 WNBA, MLB, MLS, the Premier League and LaLiga. NASCAR and Formula 1 are ranked by
@@ -65,9 +65,11 @@ driver, and ESPN's team list does not carry them.
 - **A final score** is found while the app is open. There is no final score once
   ScoreCenter has been force-quit: iOS 6 does not let an app run in the
   background, and this tweak does not pretend otherwise.
-- Notices are the phone's own, so they are muted in Settings › Notifications,
-  and one that arrives while the app is on screen is drawn as a bar at the top
-  instead of being swallowed.
+- Notices are the device's own: they are shown by iOS while the app is not on
+  screen — the Home screen, another app, the lock screen — and kept in
+  Notification Center, and are muted in Settings › Notifications. Nothing is
+  drawn over the app: a notice that fires while ScoreCenter is on screen is
+  handed to the app and left there.
 - Long-pressing a scoreboard tile is not a way to follow a team: the app rebuilds
   its boards on every refresh, so a gesture added there would be lost. Teams are
   managed in Settings.

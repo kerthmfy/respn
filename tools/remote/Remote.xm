@@ -735,6 +735,40 @@ static void RunCommand(NSString *line, NSMutableString *out) {
         }
         return;
     }
+    if ([cmd isEqualToString:@"tapdate"] && [line length] > 8) {
+        // A day's cell by its label: the strip is a horizontal table, so its
+        // cells sit at rotated offsets a point cannot be guessed from, and the
+        // cell is taken through its own table's delegate instead.
+        NSString *want = [[line substringFromIndex:[@"tapdate " length]]
+                           stringByTrimmingCharactersInSet:
+                           [NSCharacterSet whitespaceAndNewlineCharacterSet]];
+        NSMutableArray *stack = [NSMutableArray arrayWithObject:[w rootViewController].view];
+        UITableViewCell *cell = nil;
+        UITableView *table = nil;
+        while ([stack count] && !cell) {
+            UIView *v = [stack lastObject];
+            [stack removeLastObject];
+            if ([v isKindOfClass:[UILabel class]] && [[ViewText(v) copy] isEqualToString:want]) {
+                for (UIView *u = v; u && !cell; u = [u superview]) {
+                    if (![u isKindOfClass:[UITableViewCell class]]) continue;
+                    for (UIView *t = [u superview]; t; t = [t superview]) {
+                        if (![t isKindOfClass:[UITableView class]]) continue;
+                        cell = (UITableViewCell *)u;
+                        table = (UITableView *)t;
+                        break;
+                    }
+                }
+            }
+            [stack addObjectsFromArray:[v subviews]];
+        }
+        if (!cell) { Append(out, @"no date \"%@\"", want); return; }
+        NSIndexPath *ip = [table indexPathForCell:cell];
+        id<UITableViewDelegate> d = [table delegate];
+        Append(out, @"date \"%@\" cell %@", want, ip);
+        if ([d respondsToSelector:@selector(tableView:didSelectRowAtIndexPath:)])
+            [d tableView:table didSelectRowAtIndexPath:ip];
+        return;
+    }
     if ([cmd isEqualToString:@"panel"] && [parts count] >= 2) {
         // The iPad's board is a strip of panels side by side, and a panel
         // loads its page when the strip scrolls to it: the panel's own header

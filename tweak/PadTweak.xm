@@ -133,10 +133,31 @@ static double PadPanelWidth(void) {
         [self fetchPage:page];
         return;
     }
+    // A date tapped is the day where the phone is, and ESPN's `date` is a US
+    // day: its games fall on the local day after it (measured on the iPad on
+    // 2026-12-23: the label DEC 24 asked date=20261224, the board's subNav read
+    // 2026-12-24T17:00:00Z -- 01:00 on Dec 25 in PHT -- and the strip lit
+    // DEC 25). The date asked is dialled a day back, so a label's games are
+    // the ones played on its day, and the strip lights the day of those games:
+    // the label tapped. A board with no date asked is left as it is.
+    BOOL dateBack = NO;
+    {
+        NSString *offset = ESPNQueryValue(url, @"timeOffset");
+        NSString *date = ESPNQueryValue(url, @"date");
+        if ([offset length] && [offset integerValue] > 0 && [date length] &&
+            [[url query] rangeOfString:@"update"].location == NSNotFound &&
+            [[url path] rangeOfString:@"/dashboard"].location != NSNotFound)
+            dateBack = YES;
+    }
     // The Home row of the drawer asks for the myESPN panel, which a signed-out
     // app has nothing to draw in, so the default sport's board is dialled there.
     self.candidates = ESPNCandidatesForURLPreferring(
         url, ESPNIsHomeFeedURL(url) ? ESPNDefaultSport() : nil);
+    if (dateBack && [self.candidates count]) {
+        NSMutableArray *back = [NSMutableArray arrayWithCapacity:[self.candidates count]];
+        for (NSURL *candidate in self.candidates) [back addObject:ESPNDateBackURL(candidate)];
+        self.candidates = back;
+    }
     if ([self.candidates count] == 0) {
         [self dial:url];
         return;

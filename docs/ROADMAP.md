@@ -362,6 +362,26 @@ today's games (SAC - ORL, PHI - CHA, NY - CLE ...), the same as the board the
 app opens on, and the strip lit DEC 22 on launch. Tapping DEC 20 lit DEC 20 and
 drew that day's finals (POR 119 - CHA 108, ORL 91 - ATL 99 ...).
 
+## The iPad's strip, and no notice bar, 1.11.15
+
+ScoreCenterXL asks its board with no `date=` until a day is tapped, and that
+one payload holds the games as well: its `subNav.current` reads 17:00Z, 01:00
+the next morning in PHT, and the app lights that local day. So a date tapped
+was answered for its US day and the strip lit the day after it -- measured on
+the iPad on 2026-12-23: tapping DEC 24 asked `date=20261224`, whose
+`subNav.current` read 2026-12-24T17:00:00Z, and the strip lit DEC 25. The
+iPad protocol dials the board's date a day back now (`ESPNDateBackURL`), as the
+phone's does, and the strip lights the label tapped with its games drawn
+(12/24 - 8:00 AM CAVALIERS - WIZARDS ...). An `update` refresh carries the
+board's own date and is left alone.
+
+The notice bar is removed from both dylibs and Settings (`ESPNBanner.h` is
+gone): notices are the device's own, shown by iOS while the app is not on
+screen and kept in Notification Center. A notice that fires while ScoreCenter
+is on screen is handed to its delegate and left there. "Send a test notice"
+queues its notice ten seconds out from the Settings app, so leaving Settings
+shows it.
+
 ## Next steps
 
 1. Logo timeouts, 0.8.2. An image that fails is retried once on the other CDN

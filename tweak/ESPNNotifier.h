@@ -8,9 +8,11 @@
 //   final scores found by a check while the app runs, and posted at once, so
 //                they cannot be promised once the app has been force-quit
 //
-// A notice that fires while the app is on screen would be swallowed by iOS (a
-// local notification is handed to the delegate, not shown), so the delegate's own
-// delivery method is taken over and draws the notice as a banner instead.
+// A notice is the device's own: iOS shows it while the app is not on screen --
+// the Home screen, another app, the lock screen -- and keeps it in Notification
+// Center. One that fires while the app is on screen is handed to the app
+// delegate instead of being shown, and is left there: there is no bar drawn in
+// the app.
 
 #import <Foundation/Foundation.h>
 
