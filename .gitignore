@@ -11,3 +11,6 @@ respn/
 
 # The walkthrough stays on the machine it is written on, not in the repo.
 docs/WALKTHROUGH.md
+
+# How a release is published to the Cydia source: a note for this Mac only.
+docs/PUBLISHING.md
