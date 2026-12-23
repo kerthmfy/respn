@@ -113,10 +113,14 @@ static NSString *ESPNQueryValue(NSURL *url, NSString *key) {
 }
 
 // The drawer's menu payload: its Favorite Sports rows are the app's own
-// personalization links, so they are never drawn for a signed-out app.
+// personalization links, so they are never drawn for a signed-out app. The
+// route is `main` itself; `main/openNotifications` is a different answer.
 static BOOL ESPNIsMainURL(NSURL *url) {
     if (!ESPNIsLegacyHost([[url host] lowercaseString])) return NO;
-    return ([[url path] rangeOfString:@"/allsports/scorecenter/main"].location != NSNotFound);
+    NSString *path = [url path];
+    if (![path hasSuffix:@"/allsports/scorecenter/main"] &&
+        ![path isEqualToString:@"/allsports/scorecenter/main"]) return NO;
+    return YES;
 }
 
 // The Home the drawer opens: its scfeed is empty for a signed-out app, so the

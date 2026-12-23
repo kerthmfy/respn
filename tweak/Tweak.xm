@@ -548,7 +548,6 @@ static void ESPNStripAdBandSoon(void) {
 @property (nonatomic, assign) double startedAt;
 // An image is retried once on the other CDN name; this counts that try.
 @property (nonatomic, assign) BOOL imageRetried;
-@property (nonatomic, assign) BOOL servedFixture;
 @property (nonatomic, assign) NSInteger statusCode;
 @property (nonatomic, assign) long long bytes;
 // Only for the Home route: its body has to be read before it can be answered.
@@ -607,7 +606,6 @@ static void ESPNStripAdBandSoon(void) {
                              stringByAppendingPathExtension:@"json"];
     NSData *fixture = [NSData dataWithContentsOfFile:fixturePath];
     if (fixture) {
-        self.servedFixture = YES;
         NSHTTPURLResponse *resp =
             [[NSHTTPURLResponse alloc] initWithURL:[request URL]
                                         statusCode:200
@@ -672,6 +670,9 @@ static void ESPNStripAdBandSoon(void) {
     self.videosListMode = ESPNIsVideosListURL([request URL]);
     self.contentProbe = ESPNIsTopSlugURL([request URL]) || self.headlinesMode ||
                         self.videosListMode || self.standingsMode;
+    // The drawer's menu: held and rebuilt, its dead Favorite Sports rows
+    // removed and the sports inside "More Sports" lifted into it.
+    self.mainMode = ESPNIsMainURL([request URL]);
     BOOL dateBack = NO;
     {
         NSURL *askedURL = [request URL];
@@ -745,7 +746,8 @@ static void ESPNStripAdBandSoon(void) {
     self.bytes = 0;
     self.pendingStatus = 0;
     self.pendingHeaders = nil;
-    self.probeBuffer = (self.contentProbe || self.dayMode || self.golfEventsMode)
+    self.probeBuffer = (self.contentProbe || self.dayMode || self.golfEventsMode ||
+                        self.mainMode)
         ? [NSMutableData data] : nil;
     self.connection = [NSURLConnection connectionWithRequest:copy delegate:self];
 }
@@ -1005,7 +1007,7 @@ static NSData *ESPNVideosPayload(NSData *clips, NSString *refreshURL) {
     [headers removeObjectForKey:@"Content-Encoding"];
     [headers removeObjectForKey:@"Content-Length"];
     [headers removeObjectForKey:@"Transfer-Encoding"];
-    if (self.contentProbe || self.dayMode || self.golfEventsMode) {
+    if (self.contentProbe || self.dayMode || self.golfEventsMode || self.mainMode) {
         // Hold the answer until the body has been read: the app must not be
         // shown a 200 that turns out to be an empty board.
         self.pendingStatus = (status ? status : 200);
@@ -1023,7 +1025,7 @@ static NSData *ESPNVideosPayload(NSData *clips, NSString *refreshURL) {
 
 - (void)connection:(NSURLConnection *)connection didReceiveData:(NSData *)data {
     self.bytes += (long long)[data length];
-    if (self.contentProbe || self.dayMode || self.golfEventsMode) {
+    if (self.contentProbe || self.dayMode || self.golfEventsMode || self.mainMode) {
         [self.probeBuffer appendData:data];
         return;
     }
