@@ -14,3 +14,6 @@ docs/WALKTHROUGH.md
 
 # How a release is published to the Cydia source: a note for this Mac only.
 docs/PUBLISHING.md
+
+# The coding agent's own instructions: they stay on the machine, not in the repo.
+AGENTS.md
